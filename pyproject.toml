@@ -5,6 +5,7 @@ requires = [ "maturin>=1.9,<2" ]
 [project]
 name = "globstar"
 description = "Fast, linear-time glob matching and file walking, in Rust"
+readme = "README.md"
 keywords = [
   "fnmatch",
   "glob",
