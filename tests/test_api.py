@@ -1,4 +1,6 @@
 import pickle
+import subprocess
+import sys
 
 import pytest
 
@@ -9,6 +11,9 @@ from globstar import (
     DirMatch,
     Glob,
     GlobError,
+    Split,
+    escape,
+    split_prefix,
 )
 
 
@@ -134,6 +139,21 @@ def test_match_dir() -> None:
     ]
 
 
+def test_escape_and_split_prefix() -> None:
+    assert escape("a*b?[c]{d,e}") == "a\\*b\\?\\[c\\]\\{d\\,e\\}"
+    assert escape("!x") == "\\!x"
+    assert Glob(escape("we[ir]d*.txt")).is_match("we[ir]d*.txt")
+    assert split_prefix("src/lib/**/*.rs") == Split(
+        False, "src/lib/", "**/*.rs"
+    )
+    assert split_prefix("*.rs") == Split(False, "", "*.rs")
+    assert split_prefix("src/a.rs") == Split(False, "src/a.rs", "")
+    assert split_prefix("!dist/*.js") == Split(True, "dist/", "*.js")
+    with pytest.raises(GlobError) as info:
+        split_prefix("ab{")
+    assert info.value.at == 2
+
+
 def test_public_names() -> None:
     assert set(globstar.__all__) == {
         "MAX_BRACE_NESTING",
@@ -141,5 +161,16 @@ def test_public_names() -> None:
         "DirMatch",
         "Glob",
         "GlobError",
+        "Split",
+        "escape",
+        "split_prefix",
     }
     assert (MAX_PATTERN_LEN, MAX_BRACE_NESTING) == (65536, 32)
+
+
+def test_import_stays_light() -> None:
+    code = (
+        "import sys; had = 'typing' in sys.modules; import globstar; "
+        "assert had or 'typing' not in sys.modules"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)

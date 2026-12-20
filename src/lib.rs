@@ -10,6 +10,7 @@ use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyBytes, PyString, PyTuple};
 use pyo3::{IntoPyObjectExt, PyTypeInfo};
+use std::borrow::Cow;
 
 create_exception!(
     globstar,
@@ -264,6 +265,19 @@ impl Glob {
         dir_match(py, self.inner.match_dir(path.as_bytes()))
     }
 
+    /// The literal folders every match starts in, like `["src/"]`.
+    fn static_prefixes(&self) -> Vec<String> {
+        self.inner
+            .static_prefixes()
+            .into_iter()
+            .map(|p| {
+                String::from_utf8(p).unwrap_or_else(|e| {
+                    String::from_utf8_lossy(e.as_bytes()).into_owned()
+                })
+            })
+            .collect()
+    }
+
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
         let mut out = format!("Glob({}", self.patterns.bind(py).repr()?);
         if !self.dot {
@@ -277,11 +291,30 @@ impl Glob {
     }
 }
 
+/// Escape the glob syntax in `text`, so the pattern matches only `text`.
+#[pyfunction]
+fn escape(text: &str) -> Cow<'_, str> {
+    globstar::escape(text)
+}
+
+/// `(negated, prefix, rest)` of `pattern`, which Python wraps in a `Split`.
+#[pyfunction]
+fn split_prefix<'a>(
+    py: Python<'_>,
+    pattern: &'a str,
+) -> PyResult<(bool, Cow<'a, str>, Cow<'a, str>)> {
+    let s = globstar::split_prefix(pattern)
+        .map_err(|e| glob_error(py, &e, &[pattern]))?;
+    Ok((s.negated, s.prefix, s.rest))
+}
+
 #[pymodule]
 fn _globstar(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let py = m.py();
     m.add_class::<Glob>()?;
     m.add("GlobError", py.get_type::<GlobError>())?;
+    m.add_function(wrap_pyfunction!(escape, m)?)?;
+    m.add_function(wrap_pyfunction!(split_prefix, m)?)?;
     m.add("MAX_PATTERN_LEN", MAX_PATTERN_LEN)?;
     m.add("MAX_BRACE_NESTING", MAX_BRACE_NESTING)?;
     Ok(())

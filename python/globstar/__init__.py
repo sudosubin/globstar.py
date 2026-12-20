@@ -7,7 +7,9 @@ from globstar._globstar import (
     MAX_PATTERN_LEN,
     Glob,
     GlobError,
+    escape,
 )
+from globstar._globstar import split_prefix as _split_prefix
 
 __all__ = [
     "MAX_BRACE_NESTING",
@@ -15,6 +17,9 @@ __all__ = [
     "DirMatch",
     "Glob",
     "GlobError",
+    "Split",
+    "escape",
+    "split_prefix",
 ]
 
 
@@ -48,3 +53,33 @@ class DirMatch(Enum):
     def matches_all_below(self) -> bool:
         """Whether every path below the folder matches."""
         return "All" in self._value_
+
+
+# `typing` is left to type checkers
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from typing import NamedTuple
+
+    class Split(NamedTuple):
+        """A pattern cut before its first non-literal segment."""
+
+        negated: bool
+        """Whether the pattern starts with an odd number of `!`."""
+        prefix: str
+        """The literal folders before the cut, unescaped, like `src/lib/`."""
+        rest: str
+        """The pattern from the cut on, without `!`, like `**/*.rs`."""
+else:
+    from collections import namedtuple
+
+    Split = namedtuple("Split", ["negated", "prefix", "rest"])  # noqa: PYI024
+    Split.__doc__ = "A pattern cut before its first non-literal segment."
+
+
+def split_prefix(pattern: str) -> Split:
+    """Cut `pattern` before its first non-literal segment.
+
+    >>> split_prefix("src/lib/**/*.rs")
+    Split(negated=False, prefix='src/lib/', rest='**/*.rs')
+    """
+    return Split(*_split_prefix(pattern))

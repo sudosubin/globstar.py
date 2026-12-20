@@ -8,6 +8,8 @@ __all__ = [
     "MAX_PATTERN_LEN",
     "Glob",
     "GlobError",
+    "escape",
+    "split_prefix",
 ]
 
 MAX_PATTERN_LEN: Final[int]
@@ -68,3 +70,10 @@ class Glob:
         """Return whether `path`, relative and with `/`, matches."""
     def match_dir(self, path: str) -> DirMatch:
         """How the glob relates to the folder `path` and the paths below it."""
+    def static_prefixes(self) -> list[str]:
+        """Return the literal folders every match starts in."""
+
+def escape(text: str) -> str:
+    """Escape the glob syntax in `text`, so the pattern matches only `text`."""
+
+def split_prefix(pattern: str) -> tuple[bool, str, str]: ...
