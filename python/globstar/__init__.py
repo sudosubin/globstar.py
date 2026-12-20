@@ -7,7 +7,9 @@ from globstar._globstar import (
     MAX_PATTERN_LEN,
     Glob,
     GlobError,
+    WalkError,
     escape,
+    glob,
 )
 from globstar._globstar import split_prefix as _split_prefix
 
@@ -18,7 +20,9 @@ __all__ = [
     "Glob",
     "GlobError",
     "Split",
+    "WalkError",
     "escape",
+    "glob",
     "split_prefix",
 ]
 

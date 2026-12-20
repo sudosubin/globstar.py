@@ -182,7 +182,9 @@ def test_public_names() -> None:
         "Glob",
         "GlobError",
         "Split",
+        "WalkError",
         "escape",
+        "glob",
         "split_prefix",
     }
     assert (MAX_PATTERN_LEN, MAX_BRACE_NESTING) == (65536, 32)

@@ -13,7 +13,17 @@ name = "globstar-py"
 version = "0.2.0"
 dependencies = [
  "globstar",
+ "globstar-walk",
  "pyo3",
+]
+
+[[package]]
+name = "globstar-walk"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "854c3d4510d9d4b3e5d53265b9b463b251cf855dd98504be885dfe29883138a1"
+dependencies = [
+ "globstar",
 ]
 
 [[package]]

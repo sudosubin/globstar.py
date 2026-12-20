@@ -1,3 +1,4 @@
+import os
 from collections.abc import Iterable
 from typing import Final, Literal, final
 
@@ -8,8 +9,10 @@ __all__ = [
     "MAX_PATTERN_LEN",
     "Glob",
     "GlobError",
+    "WalkError",
     "_rebuild",
     "escape",
+    "glob",
     "split_prefix",
 ]
 
@@ -49,6 +52,14 @@ class GlobError(ValueError):
     pattern: str | None
     """The negated member, for `"NegatedInUnion"`."""
 
+class WalkError(Exception):
+    """A walk that failed on an invalid pattern or an unreadable path."""
+
+    kind: Literal["InvalidPattern", "Io"]
+    pattern: str | None
+    reason: str | None
+    path: str | None
+
 @final
 class Glob:
     """A compiled glob, or a union that matches when any member does."""
@@ -73,6 +84,18 @@ class Glob:
         """How the glob relates to the folder `path` and the paths below it."""
     def static_prefixes(self) -> list[str]:
         """Return the literal folders every match starts in."""
+
+def glob(
+    patterns: str | Iterable[str],
+    *,
+    cwd: str | os.PathLike[str] | None = None,
+    dot: bool = False,
+    case_insensitive: bool = False,
+    follow_symlinks: bool = True,
+    absolute: bool = False,
+    ignore: str | Iterable[str] | None = None,
+) -> list[str]:
+    """Return the files under `cwd` that match `patterns`."""
 
 def escape(text: str) -> str:
     """Escape the glob syntax in `text`, so the pattern matches only `text`."""

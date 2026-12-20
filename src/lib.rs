@@ -1,22 +1,31 @@
-//! Python bindings for the `globstar` crate.
+//! Python bindings for the `globstar` and `globstar-walk` crates.
 
 use globstar::error::{MAX_BRACE_NESTING, MAX_PATTERN_LEN};
 use globstar::{
     CompileOptions, DirMatch, Glob as RGlob, GlobError as RGlobError,
 };
+use globstar_walk::{Walk, WalkError as RWalkError, WalkOptions};
 use pyo3::create_exception;
-use pyo3::exceptions::{PyTypeError, PyValueError};
+use pyo3::exceptions::{PyException, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyBytes, PyString, PyTuple};
 use pyo3::{IntoPyObjectExt, PyTypeInfo};
 use std::borrow::Cow;
+use std::ffi::OsString;
+use std::path::PathBuf;
 
 create_exception!(
     globstar,
     GlobError,
     PyValueError,
     "A pattern that does not compile."
+);
+create_exception!(
+    globstar,
+    WalkError,
+    PyException,
+    "A walk that could not run or finish."
 );
 
 /// The `str` objects of `obj`: one `str`, or an iterable of `str`.
@@ -302,6 +311,104 @@ impl Glob {
     }
 }
 
+/// The text the walker compiled: `body` of `"{error} (read as '{body}')"`.
+fn read_as<'a>(raw: &'a str, reason: &'a str) -> &'a str {
+    reason
+        .strip_suffix("')")
+        .and_then(|r| r.split_once(" (read as '"))
+        .map_or(raw, |(_, body)| body)
+}
+
+fn walk_error(py: Python<'_>, e: RWalkError) -> PyErr {
+    try_walk_error(py, e).unwrap_or_else(|e| e)
+}
+
+fn try_walk_error(py: Python<'_>, e: RWalkError) -> PyResult<PyErr> {
+    let message = e.to_string();
+    let (kind, pattern, reason, path, cause) = match e {
+        RWalkError::InvalidPattern {
+            pattern,
+            reason,
+            source,
+        } => {
+            let read = [read_as(&pattern, &reason)];
+            let cause = source.map(|s| glob_error(py, &s, &read));
+            ("InvalidPattern", Some(pattern), Some(reason), None, cause)
+        }
+        RWalkError::Io { path, source } => {
+            let cause = PyErr::from(source);
+            let path = path.into_os_string();
+            cause.value(py).setattr("filename", &path)?;
+            ("Io", None, None, Some(path), Some(cause))
+        }
+        _ => ("Unknown", None, None, None, None),
+    };
+    let err = exception::<WalkError, _>(
+        py,
+        message,
+        [
+            ("kind", kind.into_bound_py_any(py)?),
+            ("pattern", pattern.into_bound_py_any(py)?),
+            ("reason", reason.into_bound_py_any(py)?),
+            ("path", path.into_bound_py_any(py)?),
+        ],
+    )?;
+    err.set_cause(py, cause);
+    Ok(err)
+}
+
+/// The files under `cwd` that match `patterns`, like `@globstar/walk`'s `glob`.
+#[pyfunction]
+#[pyo3(signature = (
+    patterns,
+    *,
+    cwd = None,
+    dot = false,
+    case_insensitive = false,
+    follow_symlinks = true,
+    absolute = false,
+    ignore = None,
+))]
+#[allow(clippy::too_many_arguments)]
+fn glob(
+    py: Python<'_>,
+    patterns: &Bound<'_, PyAny>,
+    cwd: Option<PathBuf>,
+    dot: bool,
+    case_insensitive: bool,
+    follow_symlinks: bool,
+    absolute: bool,
+    ignore: Option<&Bound<'_, PyAny>>,
+) -> PyResult<Vec<OsString>> {
+    let patterns = strs(patterns, "patterns")?;
+    let members = texts(&patterns)?;
+    let ignore = ignore.map(|i| strs(i, "ignore")).transpose()?;
+    let ignore = texts(&ignore.unwrap_or_default())?
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let opts = WalkOptions {
+        cwd: cwd.unwrap_or_else(|| PathBuf::from(".")),
+        dot,
+        case_insensitive,
+        follow_symlinks,
+        ignore,
+    };
+    py.detach(|| -> Result<Vec<OsString>, RWalkError> {
+        Walk::from_patterns(&members, opts)?
+            .map(|entry| {
+                let e = entry?;
+                Ok(if absolute {
+                    e.into_path().into_os_string()
+                } else {
+                    e.relative().into_owned().into()
+                })
+            })
+            .collect()
+    })
+    .map_err(|e| walk_error(py, e))
+}
+
 /// A `Glob` from its pickled state; see `Glob.__reduce__`.
 #[pyfunction]
 fn _rebuild(
@@ -335,6 +442,8 @@ fn _globstar(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let py = m.py();
     m.add_class::<Glob>()?;
     m.add("GlobError", py.get_type::<GlobError>())?;
+    m.add("WalkError", py.get_type::<WalkError>())?;
+    m.add_function(wrap_pyfunction!(glob, m)?)?;
     m.add_function(wrap_pyfunction!(escape, m)?)?;
     m.add_function(wrap_pyfunction!(split_prefix, m)?)?;
     m.add_function(wrap_pyfunction!(_rebuild, m)?)?;
