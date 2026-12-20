@@ -9,7 +9,7 @@ use pyo3::create_exception;
 use pyo3::exceptions::{PyException, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
-use pyo3::types::{PyBytes, PyString, PyTuple};
+use pyo3::types::{PyBytes, PyList, PyString, PyTuple};
 use pyo3::{IntoPyObjectExt, PyTypeInfo};
 use std::borrow::Cow;
 use std::ffi::OsString;
@@ -287,6 +287,30 @@ impl Glob {
             .collect()
     }
 
+    /// The paths that match, in order, as the same objects.
+    fn filter<'py>(
+        &self,
+        py: Python<'py>,
+        paths: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyList>> {
+        let out = PyList::empty(py);
+        self.each(
+            paths,
+            |item, hit| if hit { out.append(item) } else { Ok(()) },
+        )?;
+        Ok(out)
+    }
+
+    /// How many of the paths match.
+    fn count(&self, paths: &Bound<'_, PyAny>) -> PyResult<usize> {
+        let mut n = 0;
+        self.each(paths, |_, hit| {
+            n += usize::from(hit);
+            Ok(())
+        })?;
+        Ok(n)
+    }
+
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
         let mut out = format!("Glob({}", self.patterns.bind(py).repr()?);
         if !self.dot {
@@ -308,6 +332,27 @@ impl Glob {
         let args = (self.patterns.bind(py), self.dot, self.case_insensitive)
             .into_pyobject(py)?;
         Ok((rebuild, args))
+    }
+}
+
+impl Glob {
+    /// Match every `str` of an iterable, handing each item and result to `f`.
+    fn each<'py>(
+        &self,
+        paths: &Bound<'py, PyAny>,
+        mut f: impl FnMut(&Bound<'py, PyAny>, bool) -> PyResult<()>,
+    ) -> PyResult<()> {
+        let mut one = |item: &Bound<'py, PyAny>| {
+            let hit = self
+                .inner
+                .is_match(item.cast::<PyString>()?.to_str()?.as_bytes());
+            f(item, hit)
+        };
+        // Reading a list without an iterator object is measurably faster.
+        if let Ok(list) = paths.cast::<PyList>() {
+            return list.iter().try_for_each(|item| one(&item));
+        }
+        paths.try_iter()?.try_for_each(|item| one(&item?))
     }
 }
 

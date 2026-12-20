@@ -1,8 +1,10 @@
 import os
 from collections.abc import Iterable
-from typing import Final, Literal, final
+from typing import Final, Literal, TypeVar, final
 
 from globstar import DirMatch
+
+_S = TypeVar("_S", bound=str)
 
 __all__ = [
     "MAX_BRACE_NESTING",
@@ -84,6 +86,10 @@ class Glob:
         """How the glob relates to the folder `path` and the paths below it."""
     def static_prefixes(self) -> list[str]:
         """Return the literal folders every match starts in."""
+    def filter(self, paths: Iterable[_S]) -> list[_S]:
+        """Return the paths that match, in order, as the same objects."""
+    def count(self, paths: Iterable[str]) -> int:
+        """How many of the paths match."""
 
 def glob(
     patterns: str | Iterable[str],

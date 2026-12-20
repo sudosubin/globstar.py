@@ -132,6 +132,8 @@ def test_type_errors() -> None:
         Glob(b"*.rs")  # ty: ignore[invalid-argument-type]
     with pytest.raises(TypeError):
         Glob("*").is_match(b"a")  # ty: ignore[invalid-argument-type]
+    with pytest.raises(TypeError):
+        Glob("*").count(["a", 1])  # ty: ignore[invalid-argument-type]
 
 
 def test_match_dir() -> None:
@@ -157,6 +159,18 @@ def test_match_dir() -> None:
         "DescendAll",
         "DescendAllAndMatch",
     ]
+
+
+def test_batch() -> None:
+    paths = ["a.rs", "b.py", "c/d.rs", "e.rs"]
+    g = Glob("**/*.rs")
+    hits = g.filter(paths)
+    assert hits == ["a.rs", "c/d.rs", "e.rs"]
+    assert hits[0] is paths[0]
+    assert g.count(paths) == 3
+    assert g.count(iter(paths)) == 3
+    assert g.filter(tuple(paths)) == hits
+    assert g.count([]) == 0
 
 
 def test_escape_and_split_prefix() -> None:
