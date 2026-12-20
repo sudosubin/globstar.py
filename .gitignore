@@ -1,0 +1,17 @@
+# Build output
+/dist
+/target
+/wheelhouse
+*.pyd
+*.so
+
+# Environments
+.direnv/
+.tox/
+.venv/
+
+# Caches
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/

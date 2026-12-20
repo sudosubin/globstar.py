@@ -1,0 +1,14 @@
+[package]
+name = "globstar-py"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+name = "_globstar"
+crate-type = ["cdylib"]
+
+[dependencies]
+globstar = "=0.2.0"
+pyo3 = "0.30"
