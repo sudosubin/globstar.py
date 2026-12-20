@@ -1,0 +1,265 @@
+//! Python bindings for the `globstar` crate.
+
+use globstar::error::{MAX_BRACE_NESTING, MAX_PATTERN_LEN};
+use globstar::{CompileOptions, Glob as RGlob, GlobError as RGlobError};
+use pyo3::create_exception;
+use pyo3::exceptions::{PyTypeError, PyValueError};
+use pyo3::prelude::*;
+use pyo3::types::{PyBytes, PyString, PyTuple};
+use pyo3::{IntoPyObjectExt, PyTypeInfo};
+
+create_exception!(
+    globstar,
+    GlobError,
+    PyValueError,
+    "A pattern that does not compile."
+);
+
+/// The `str` objects of `obj`: one `str`, or an iterable of `str`.
+fn strs<'py>(
+    obj: &Bound<'py, PyAny>,
+    what: &str,
+) -> PyResult<Vec<Bound<'py, PyString>>> {
+    if let Ok(s) = obj.cast::<PyString>() {
+        return Ok(vec![s.clone()]);
+    }
+    if obj.is_instance_of::<PyBytes>() {
+        return Err(PyTypeError::new_err(format!(
+            "{what} must be str or an iterable of str, not bytes"
+        )));
+    }
+    obj.try_iter()?
+        .map(|item| Ok(item?.cast_into::<PyString>()?))
+        .collect()
+}
+
+/// The text of each of `strs`, borrowed from the Python objects.
+fn texts<'a>(strs: &'a [Bound<'_, PyString>]) -> PyResult<Vec<&'a str>> {
+    strs.iter().map(|s| s.to_str()).collect()
+}
+
+/// `byte` as an index into `text` as Python counts it, in code points.
+fn char_index(text: &str, byte: usize) -> usize {
+    text.get(..byte).map_or(byte, |head| head.chars().count())
+}
+
+/// How a code point is shown in a message.
+fn show(c: char) -> String {
+    match u32::from(c) {
+        0x21..0x7f => c.to_string(),
+        n @ ..0x80 => format!("\\x{n:02x}"),
+        n @ ..0xa0 => format!("\\u{{{n:x}}}"),
+        _ => c.to_string(),
+    }
+}
+
+/// An exception of type `T` with `message`, and each of `attrs` set on it.
+fn exception<'py, T: PyTypeInfo, const N: usize>(
+    py: Python<'py>,
+    message: String,
+    attrs: [(&str, Bound<'py, PyAny>); N],
+) -> PyResult<PyErr> {
+    let err = PyErr::new::<T, _>(message);
+    for (name, value) in attrs {
+        err.value(py).setattr(name, value)?;
+    }
+    Ok(err)
+}
+
+/// A `GlobError` for `e`, with the JS package's message and fields.
+fn glob_error(py: Python<'_>, e: &RGlobError, members: &[&str]) -> PyErr {
+    try_glob_error(py, e, members).unwrap_or_else(|e| e)
+}
+
+fn try_glob_error(
+    py: Python<'_>,
+    e: &RGlobError,
+    members: &[&str],
+) -> PyResult<PyErr> {
+    use RGlobError::*;
+    let (member, root) = match e {
+        InMember { index, error } => (Some(*index), error.root()),
+        e => (None, e),
+    };
+    // `at` counts code points, as Python indexes a str.
+    let text = members.get(member.unwrap_or(0)).copied().unwrap_or("");
+    let at = match *root {
+        UnterminatedClass { at }
+        | UnterminatedBrace { at }
+        | EscapedSeparator { at }
+        | InvalidRange { at, .. } => Some(char_index(text, at)),
+        _ => None,
+    };
+    let pos = at.unwrap_or_default();
+    let (kind, message) = match root {
+        Empty => ("Empty", "empty pattern".to_owned()),
+        UnterminatedClass { .. } => (
+            "UnterminatedClass",
+            format!(
+                "unterminated character class at position {pos}: \
+                 no `]` before a `/` or the end of the pattern"
+            ),
+        ),
+        UnterminatedBrace { .. } => (
+            "UnterminatedBrace",
+            format!("unterminated brace expansion at position {pos}"),
+        ),
+        TrailingBackslash => (
+            "TrailingBackslash",
+            "pattern ends with lone backslash".to_owned(),
+        ),
+        EscapedSeparator { .. } => (
+            "EscapedSeparator",
+            format!("escaped separator `\\/` at position {pos}"),
+        ),
+        InvalidRange { low, high, .. } => (
+            "InvalidRange",
+            format!(
+                "invalid character class range `{}-{}` at position {pos}: \
+                 the end is below the start",
+                show(*low),
+                show(*high)
+            ),
+        ),
+        TooLong { len, max } => {
+            ("TooLong", format!("pattern too long: {len} > {max}"))
+        }
+        BraceNestingTooDeep { max } => (
+            "BraceNestingTooDeep",
+            format!("brace nesting exceeds limit {max}"),
+        ),
+        EmptyPatternSet => (
+            "EmptyPatternSet",
+            "Glob requires at least one pattern".to_owned(),
+        ),
+        NegatedInUnion { index, pattern } => (
+            "NegatedInUnion",
+            format!(
+                "negated pattern {} at index {index} is not allowed \
+                 in a list: drop the `!` and keep the excludes \
+                 in a list of their own",
+                PyString::new(py, pattern).repr()?
+            ),
+        ),
+        other => ("Unknown", other.to_string()),
+    };
+    let message = match member {
+        Some(i) => format!("pattern {i}: {message}"),
+        None => message,
+    };
+    let (len, max) = match *root {
+        TooLong { len, max } => (Some(len), Some(max)),
+        BraceNestingTooDeep { max } => (None, Some(max)),
+        _ => (None, None),
+    };
+    let (low, high) = match *root {
+        InvalidRange { low, high, .. } => {
+            (Some(u32::from(low)), Some(u32::from(high)))
+        }
+        _ => (None, None),
+    };
+    let (index, pattern) = match root {
+        NegatedInUnion { index, pattern } => {
+            (Some(*index), Some(pattern.as_str()))
+        }
+        _ => (member, None),
+    };
+    exception::<GlobError, _>(
+        py,
+        message,
+        [
+            ("kind", kind.into_bound_py_any(py)?),
+            ("at", at.into_bound_py_any(py)?),
+            ("len", len.into_bound_py_any(py)?),
+            ("max", max.into_bound_py_any(py)?),
+            ("low", low.into_bound_py_any(py)?),
+            ("high", high.into_bound_py_any(py)?),
+            ("index", index.into_bound_py_any(py)?),
+            ("pattern", pattern.into_bound_py_any(py)?),
+        ],
+    )
+}
+
+/// A compiled glob, or a union of globs that matches when any member does.
+#[pyclass(frozen, module = "globstar")]
+pub struct Glob {
+    inner: RGlob,
+    /// The `str` given, or a tuple of the `str`s of the iterable given.
+    patterns: Py<PyAny>,
+    dot: bool,
+    case_insensitive: bool,
+}
+
+#[pymethods]
+impl Glob {
+    #[new]
+    #[pyo3(signature = (patterns, *, dot = true, case_insensitive = false))]
+    fn new(
+        py: Python<'_>,
+        patterns: &Bound<'_, PyAny>,
+        dot: bool,
+        case_insensitive: bool,
+    ) -> PyResult<Self> {
+        let opts = CompileOptions::default()
+            .dot(dot)
+            .case_insensitive(case_insensitive);
+        let strs = strs(patterns, "patterns")?;
+        let members = texts(&strs)?;
+        let (inner, patterns) = if patterns.is_instance_of::<PyString>() {
+            (RGlob::new_with(members[0], opts), patterns.clone().unbind())
+        } else {
+            let tuple = PyTuple::new(py, &strs)?;
+            (RGlob::union_with(&members, opts), tuple.into_any().unbind())
+        };
+        let inner = inner.map_err(|e| glob_error(py, &e, &members))?;
+        Ok(Self {
+            inner,
+            patterns,
+            dot,
+            case_insensitive,
+        })
+    }
+
+    /// The pattern as given, or a tuple of the union's patterns.
+    #[getter]
+    fn patterns(&self, py: Python<'_>) -> Py<PyAny> {
+        self.patterns.clone_ref(py)
+    }
+
+    #[getter]
+    fn dot(&self) -> bool {
+        self.dot
+    }
+
+    #[getter]
+    fn case_insensitive(&self) -> bool {
+        self.case_insensitive
+    }
+
+    /// Whether `path` matches. Paths use `/` and are relative, like `src/a.rs`.
+    fn is_match(&self, path: &str) -> bool {
+        self.inner.is_match(path.as_bytes())
+    }
+
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        let mut out = format!("Glob({}", self.patterns.bind(py).repr()?);
+        if !self.dot {
+            out.push_str(", dot=False");
+        }
+        if self.case_insensitive {
+            out.push_str(", case_insensitive=True");
+        }
+        out.push(')');
+        Ok(out)
+    }
+}
+
+#[pymodule]
+fn _globstar(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    let py = m.py();
+    m.add_class::<Glob>()?;
+    m.add("GlobError", py.get_type::<GlobError>())?;
+    m.add("MAX_PATTERN_LEN", MAX_PATTERN_LEN)?;
+    m.add("MAX_BRACE_NESTING", MAX_BRACE_NESTING)?;
+    Ok(())
+}

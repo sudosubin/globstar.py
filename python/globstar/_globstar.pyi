@@ -1,0 +1,66 @@
+from collections.abc import Iterable
+from typing import Final, Literal, final
+
+__all__ = [
+    "MAX_BRACE_NESTING",
+    "MAX_PATTERN_LEN",
+    "Glob",
+    "GlobError",
+]
+
+MAX_PATTERN_LEN: Final[int]
+"""The longest pattern accepted, in UTF-8 bytes (`"TooLong"`)."""
+
+MAX_BRACE_NESTING: Final[int]
+"""How deep braces may nest (`"BraceNestingTooDeep"`)."""
+
+class GlobError(ValueError):
+    """A pattern that does not compile. Unused fields are `None`."""
+
+    kind: Literal[
+        "Empty",
+        "TooLong",
+        "UnterminatedClass",
+        "UnterminatedBrace",
+        "TrailingBackslash",
+        "EscapedSeparator",
+        "BraceNestingTooDeep",
+        "InvalidRange",
+        "EmptyPatternSet",
+        "NegatedInUnion",
+    ]
+    at: int | None
+    """Where the offending construct starts, as a `str` index."""
+    len: int | None
+    """The pattern's length in UTF-8 bytes, for `"TooLong"`."""
+    max: int | None
+    """The limit passed, for `"TooLong"` and `"BraceNestingTooDeep"`."""
+    low: int | None
+    """The range's start as a code point, for `"InvalidRange"`."""
+    high: int | None
+    """The range's end as a code point, for `"InvalidRange"`."""
+    index: int | None
+    """The failing pattern's position in a list; `at` counts within it."""
+    pattern: str | None
+    """The negated member, for `"NegatedInUnion"`."""
+
+@final
+class Glob:
+    """A compiled glob, or a union that matches when any member does."""
+
+    def __new__(
+        cls,
+        patterns: str | Iterable[str],
+        *,
+        dot: bool = True,
+        case_insensitive: bool = False,
+    ) -> Glob: ...
+    @property
+    def patterns(self) -> str | tuple[str, ...]:
+        """The pattern as given, or a tuple of the union's patterns."""
+    @property
+    def dot(self) -> bool: ...
+    @property
+    def case_insensitive(self) -> bool: ...
+    def is_match(self, path: str) -> bool:
+        """Return whether `path`, relative and with `/`, matches."""
