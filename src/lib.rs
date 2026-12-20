@@ -1,10 +1,13 @@
 //! Python bindings for the `globstar` crate.
 
 use globstar::error::{MAX_BRACE_NESTING, MAX_PATTERN_LEN};
-use globstar::{CompileOptions, Glob as RGlob, GlobError as RGlobError};
+use globstar::{
+    CompileOptions, DirMatch, Glob as RGlob, GlobError as RGlobError,
+};
 use pyo3::create_exception;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyBytes, PyString, PyTuple};
 use pyo3::{IntoPyObjectExt, PyTypeInfo};
 
@@ -180,6 +183,17 @@ fn try_glob_error(
     )
 }
 
+/// The `DirMatch` member for `d`.
+fn dir_match<'py>(py: Python<'py>, d: DirMatch) -> PyResult<Bound<'py, PyAny>> {
+    static MEMBERS: PyOnceLock<Vec<Py<PyAny>>> = PyOnceLock::new();
+    // The Python enum lists its members in the order of the Rust variants.
+    let members = MEMBERS.get_or_try_init(py, || {
+        let class = py.import("globstar")?.getattr("DirMatch")?;
+        class.try_iter()?.map(|m| m.map(Bound::unbind)).collect()
+    })?;
+    Ok(members[d as usize].bind(py).clone())
+}
+
 /// A compiled glob, or a union of globs that matches when any member does.
 #[pyclass(frozen, module = "globstar")]
 pub struct Glob {
@@ -239,6 +253,15 @@ impl Glob {
     /// Whether `path` matches. Paths use `/` and are relative, like `src/a.rs`.
     fn is_match(&self, path: &str) -> bool {
         self.inner.is_match(path.as_bytes())
+    }
+
+    /// How the glob relates to the folder `path` and the paths below it.
+    fn match_dir<'py>(
+        &self,
+        py: Python<'py>,
+        path: &str,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        dir_match(py, self.inner.match_dir(path.as_bytes()))
     }
 
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {

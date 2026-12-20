@@ -1,6 +1,8 @@
 from collections.abc import Iterable
 from typing import Final, Literal, final
 
+from globstar import DirMatch
+
 __all__ = [
     "MAX_BRACE_NESTING",
     "MAX_PATTERN_LEN",
@@ -64,3 +66,5 @@ class Glob:
     def case_insensitive(self) -> bool: ...
     def is_match(self, path: str) -> bool:
         """Return whether `path`, relative and with `/`, matches."""
+    def match_dir(self, path: str) -> DirMatch:
+        """How the glob relates to the folder `path` and the paths below it."""

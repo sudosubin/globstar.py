@@ -6,6 +6,7 @@ import globstar
 from globstar import (
     MAX_BRACE_NESTING,
     MAX_PATTERN_LEN,
+    DirMatch,
     Glob,
     GlobError,
 )
@@ -108,10 +109,36 @@ def test_type_errors() -> None:
         Glob("*").is_match(b"a")  # ty: ignore[invalid-argument-type]
 
 
+def test_match_dir() -> None:
+    g = Glob("src/**/*.rs")
+    assert g.match_dir("src") is DirMatch.DESCEND
+    assert g.match_dir("lib") is DirMatch.PRUNED
+    assert g.match_dir("lib").may_match_below() is False
+    d = Glob("dist/**").match_dir("dist")
+    assert d is DirMatch.DESCEND_ALL_AND_MATCH
+    assert d.matches()
+    assert d.may_match_below()
+    assert d.matches_all_below()
+    # A negation prunes where its body covers everything, except at the root.
+    assert Glob("!dist/**").match_dir("dist") is DirMatch.PRUNED
+    assert Glob("!dist/**", dot=False).match_dir("dist") is DirMatch.DESCEND
+    assert Glob("!**").match_dir("") is DirMatch.DESCEND
+    assert DirMatch("DescendAll") is DirMatch.DESCEND_ALL
+    assert [m.value for m in DirMatch] == [
+        "Match",
+        "Pruned",
+        "Descend",
+        "DescendAndMatch",
+        "DescendAll",
+        "DescendAllAndMatch",
+    ]
+
+
 def test_public_names() -> None:
     assert set(globstar.__all__) == {
         "MAX_BRACE_NESTING",
         "MAX_PATTERN_LEN",
+        "DirMatch",
         "Glob",
         "GlobError",
     }
