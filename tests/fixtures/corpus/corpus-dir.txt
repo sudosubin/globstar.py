@@ -1,0 +1,547 @@
+# ============================================================================
+# corpus-dir.txt — match_dir golden test corpus
+# Format: PATTERN<TAB>DIR_PATH<TAB>EXPECTED[<TAB>FLAGS]
+# EXPECTED: pruned | descend | match | descend-match | descend-all |
+#           descend-all-match
+#   pruned            = no descendant can match; the walker skips the whole subtree
+#   descend           = descendants may match; keep walking down
+#   match             = the directory itself matches; no descendant matches
+#   descend-match     = the directory matches AND descendants may match too
+#   descend-all       = the directory doesn't match, EVERY descendant does
+#   descend-all-match = the directory matches AND every descendant does
+# For a pattern without `!`, the two `-all` results need dot=true: under
+# dot=false no wildcard matches the dot-led names below, so a subtree is
+# never fully covered.
+# See fixtures/corpus/README.md for format details
+# ============================================================================
+
+## static.prefix.pruning
+src/**/*.ts	src	descend
+src/**/*.ts	src/components	descend
+src/**/*.ts	src/components/ui	descend
+src/**/*.ts	tests	pruned
+src/**/*.ts	lib	pruned
+src/**/*.ts	node_modules	pruned
+src/**/*.ts	target	pruned
+
+# An escaped byte is its own byte in the prefix.
+a\*b/**	a*b	descend-match
+
+## simple.suffix.match_dir
+# Single-`*` (no globstar) — pattern matches exactly one segment after
+# the prefix; the matched dir itself has no descendants under it.
+src/*.ts	src	descend
+src/*.ts	src/main.ts	match
+src/*.ts	tests	pruned
+src/*.ts	node_modules	pruned
+
+## brace.prefix.multiple.starts
+{src,lib}/**	src	descend-match
+{src,lib}/**	lib	descend-match
+{src,lib}/**	docs	pruned
+# `**` matches any non-empty content, so `src/a` itself is in L({src,lib}/**)
+# AND `src/a/b...` continues to match — descend-and-match (GLOB_SPEC §15.6).
+{src,lib}/**	src/a	descend-match
+{src,lib}/**	lib/a/b	descend-match
+{src,lib,tests}/**	tests	descend-match
+{src,lib,tests}/**	node_modules	pruned
+
+## deep.nested.prefix
+src/components/ui/**	src	descend
+src/components/ui/**	src/components	descend
+src/components/ui/**	src/components/ui	descend-match
+# Trailing `/**` accepts `button` AND deeper — descend-and-match.
+src/components/ui/**	src/components/ui/button	descend-match
+src/components/ui/**	src/pages	pruned
+src/components/ui/**	components	pruned
+
+## globstar.permissive
+**/*.ts	any	descend
+**/*.ts	anything/nested/deeply	descend
+**/*.ts	node_modules	descend
+**	any	descend-match
+**/foo	a	descend
+**/foo	a/b	descend
+
+## exact.dir.match
+src/components	src	descend
+src/components	src/components	match
+src/components	src/components/ui	pruned
+src/components	src/pages	pruned
+src/components	lib	pruned
+
+## trailing.globstar.names.the.directory
+# The globstar takes no segment after `src/components/` (GLOB_SPEC §15.2).
+src/components/**	src	descend
+src/components/**	src/components	descend-match
+src/components/**	src/components/a	descend-match
+src/components/**	src/components/a/b	descend-match
+src/components/**	src/other	pruned
+
+## ignore.style.paths
+**/node_modules/**	node_modules	descend-match
+**/node_modules/**	a/node_modules	descend-match
+**/node_modules/**	a/node_modules/pkg	descend-match
+**/node_modules/**	src	descend
+**/target/**	target	descend-match
+**/target/**	src	descend
+
+## charclass.in.prefix
+[ab]oo/**	aoo	descend-match
+[ab]oo/**	boo	descend-match
+[ab]oo/**	coo	pruned
+[ab]oo/**	aoo/x	descend-match
+
+## combined.brace.charclass.globstar
+{src,test[s-t]}/**/*.ts	src	descend
+{src,test[s-t]}/**/*.ts	tests	descend
+{src,test[s-t]}/**/*.ts	docs	pruned
+
+## dot.protection.in.match_dir
+src/*	src/.hidden	pruned
+src/*	src/visible	match
+src/*	src/.hidden	match	dot=true
+
+## negation.prefix.cannot.prune
+# Anything below may match, and where the body prunes, everything does
+# (§15.4). `matches` is the opposite of the body's: `foo/**` and `src/**`
+# name the directories `foo` and `src`, and no other directory here.
+!foo/**	anywhere	descend-all-match
+!foo/**	foo	descend
+!src/**	lib	descend-all-match
+!src/**	src/a	descend
+
+## leading_globstar_with_match_dir
+# A leading `**/` accepts leading separators in match_dir too (§9.4): for
+# `**/a` every directory is a potential prefix, a leading `/` included.
+**/a	src	descend
+**/a	a	descend-match
+**/a	/src	descend
+**/a	/a	descend-match
+# Middle-`**/` unaffected — still requires the explicit `a/` prefix in path.
+a/**/b	a	descend
+a/**/b	other	pruned
+a/**/b	/a	pruned
+
+## a.directory.and.its.slash
+# `src/` names the directory `src`, not a path below it (GLOB_SPEC §15.2).
+# One pattern per route: the literal, the literal set, a lone chain, the
+# graph NFA.
+src/	src	match
+src/	src/	match
+{src/,lib/a}	src	match
+{src/,src/a}	src	descend-match
+src/**/	src	descend-match
+{*/,b/*}	a	match
+{*/,b/*}	b	descend-match
+# A star alone does not name the directory, an empty brace branch does.
+src/*	src	descend
+src/**/*	src	descend
+src/{,a}	src	descend-match
+src/{*,a}	src	descend
+{src/,src/?*}	src	descend-match
+# Trailing separators are removed, and `/` keeps its first (§15.3).
+src	src/	match
+src/	src//	match
+src/		descend
+src/*	src/	descend
+src/*	src//	descend
+src/**	src//	descend-all-match	dot=true
+/	//	match
+a/b	a/	descend
+/p/**	/	pruned	dot=true
+a/**	a/	descend-match
+a/**	a/	descend-all-match	dot=true
+src/*/	src	descend
+
+## trailing.wildcard.segment.dot_protection
+# `*/` names the directory its wildcard takes, and nothing below it
+# (GLOB_SPEC §15.2). Under dot=false a wildcard segment followed by `/`
+# still descends into a plain directory and prunes a dot-led one.
+*/	a	match
+*/	a	match	dot=true
+*/*/	a	descend
+*/*/	a	descend	dot=true
+?*/*/	a	descend
+[ab]*/*/	a	descend
+x*/*/	x	descend
+{a,b}*/*/	foo	pruned
+*/*/	.hidden	pruned
+**/	a	descend-match
+
+## brace.globstar-expansion dir rows (dot=false walker default)
+{**,x}/b	q	descend
+a{**,x}b	q	pruned
+src/**{/*.ts,/*.tsx}	src/x/y	descend
+**{/a,b}	x	descend
+{a/,b}**	a	descend-match
+{a,}**	x	descend-match
+x{/,/}{**,a}/y	x/	descend
+{a/**,b}/x	a/p	descend
+{a/**,b}/x	b	descend
+{a/**,b}/x	c	pruned
+
+# ============================================================================
+# brace.globstar.boundaries — the match_dir view of braces beside `**`.
+# Each pattern exercises every reachable DirMatch state across its
+# branches, plus the dot=true/false matrix
+# where a segment-start wildcard could expose a dotfile directory.
+# corpus-dir.txt default is dot=false; rows carry an explicit flag.
+# ============================================================================
+
+## keeps-the-mandatory-separator (§9.3, dir view §15.3)
+# x/{**,a}/** : x matches and all below does, deeper matches, wrong root prunes.
+x/{**,a}/**	x	descend-all-match	dot=true
+x/{**,a}/**	x/y	descend-all-match	dot=true
+x/{**,a}/**	x/a	descend-all-match	dot=true
+x/{**,a}/**	y	pruned	dot=true
+x/{**,a}/**	xy	pruned	dot=true
+# {a/**,b}/** — BOTH branches cover their subtree, deeper matches, non-a/b prunes.
+{a/**,b}/**	a	descend-all-match	dot=true
+{a/**,b}/**	a/x	descend-all-match	dot=true
+{a/**,b}/**	b	descend-all-match	dot=true
+{a/**,b}/**	b/x	descend-all-match	dot=true
+{a/**,b}/**	c	pruned	dot=true
+{a/**,b}/**	ab	pruned	dot=true
+
+## globstar-boundary-chained-outward-across-brace (§10.5, dir view)
+{src/,lib/}**	src	descend-all-match	dot=true
+{src/,lib/}**	src/a	descend-all-match	dot=true
+{src/,lib/}**	lib	descend-all-match	dot=true
+{src/,lib/}**	srcx	pruned	dot=true
+{src/,lib/}**	docs	pruned	dot=true
+
+## leading-globstar-brace (§9.4) — a `**`-led pattern never prunes (dot=true).
+**/{**/a,b}	a	descend-match	dot=true
+**/{**/a,b}	q	descend	dot=true
+
+## single-branch-brace-literal (§10.4) — the exact `match` state.
+{**}	{a}	match	dot=true
+{**}	{a/b}	pruned	dot=true
+{a/**}	{a/b}	match	dot=true
+{**/a}	{x/a}	match	dot=true
+{**/a}	{a}	descend	dot=true
+
+## negated-pattern-match_dir (§15.4)
+# Covering where the body prunes, pruned where the body covers, but never
+# at the root; `matches` is the negation's own answer. Under dot=false the
+# body leaves out `src/.x`, which the negation then matches.
+!src/**	docs	descend-all-match	dot=true
+!src/**	src	pruned	dot=true
+!src/**	src/x	pruned	dot=true
+!src/**	src	descend	dot=false
+!**		descend	dot=true
+!a	a	descend-all	dot=true
+!a	b	descend-all-match	dot=true
+
+## dot.matrix
+# A dotfile directory at a segment start prunes under dot=false, where a
+# `**` or `*` cannot open it, and matches, subtree included, under
+# dot=true.
+{src/,lib/}**	src/.x	descend-all-match	dot=true
+{src/,lib/}**	src/.x	pruned	dot=false
+{src/,lib/}**	src/a	descend-match	dot=false
+x/{**,a}/**	x/.y	descend-all-match	dot=true
+x/{**,a}/**	x/.y	pruned	dot=false
+{a/**,b}/**	a/.x	descend-all-match	dot=true
+{a/**,b}/**	a/.x	pruned	dot=false
+{a/**,b}/**	b/.y	descend-all-match	dot=true
+{a/**,b}/**	b/.y	pruned	dot=false
+**/{**/a,b}	.a/b	descend-match	dot=true
+**/{**/a,b}	.a/b	pruned	dot=false
+# is_match(.b) is no-match under both, yet match_dir still differs: dot=true
+# descends into `.b/` (a match may lie deeper), dot=false prunes it.
+**/{**/a,b}	.b	descend	dot=true
+**/{**/a,b}	.b	pruned	dot=false
+
+## cwd.empty_dir
+# Empty dir path is the cwd; every relative match lives under it, so every
+# engine answers descend, or descend-match when the pattern also matches
+# the empty string. Pins the contract for the literal and segment engines
+# (the walker itself never asks, so only this corpus exercises it).
+src/**/*.ts		descend
+*.md		descend
+literalfile.txt		descend
+{a,}		descend-match
+# At the root `may_match_below` holds for every pattern, even `/a`, and a
+# covering result speaks only of the paths that begin with a non-empty name
+# (§15.2, §15.3).
+/a		descend
+{?*,?*/**}		descend-all	dot=true
+
+## qmark.and.class.as.dir.segment
+# Single-char wildcards and classes deciding descent at the first segment.
+?/b	a	descend
+?/b	.a	pruned
+?/b	ab	pruned
+[ab]/c	a	descend
+[ab]/c	b	descend
+[ab]/c	c	pruned
+[ab]/c	.a	pruned
+[!a]/c	b	descend
+[!a]/c	a	pruned
+[!a]/c	.a	pruned
+[!a]/c	ab	pruned
+# `?` takes one character, so `é` is one, though two bytes (§7.2, §8.6).
+?/x	é	descend
+??/x	é	pruned
+[!a]/x	汉	descend
+
+## single.segment.exact.states
+# A one-segment pattern can Match a dir but nothing deeper ever matches.
+*	a	match
+*	.a	pruned
+*	.a	match	dot=true
+?	a	match
+?	ab	pruned
+a*	ab	match
+a*	b	pruned
+?*/b	a	descend
+?*/b	.a	pruned
+
+## deep.literal.chain
+a/b/c/d	a	descend
+a/b/c/d	a/b	descend
+a/b/c/d	a/b/c	descend
+a/b/c/d	a/b/c/d	match
+a/b/c/d	a/b/x	pruned
+a/b/c/d	a/b/c/d/e	pruned
+a/b/c/d	x	pruned
+
+## trailing.slash.globstar.dirs
+# `/**`: the head dir matches by the globstar taking no segment, and
+# everything below does.
+src/**	src	descend-match
+src/**	src/a	descend-match
+src/**	src/.a	pruned
+src/**	src/.a	descend-all-match	dot=true
+src/**	other	pruned
+a/b/**	a	descend
+{src,lib}/**	other	pruned
+
+## bare.globstar.dot.matrix
+**	a	descend-match
+**	a/b	descend-match
+**	.a	pruned
+**	.a	descend-all-match	dot=true
+**	a/.b	pruned
+**	a/.b	descend-all-match	dot=true
+
+## explicit.dot.heads
+.a/*	.a	descend
+.a/*	a	pruned
+.a/*	.a/b	match
+.a/**	.a	descend-match
+.a/**	.a/b	descend-match
+*/.a/b	a	descend
+*/.a/b	a/.a	descend
+*/.a/b	.a	pruned
+*/.a/b	a/.a/b	match
+
+## case.insensitive.dirs
+A*/b	a	descend	case_insensitive=true
+A*/b	ab	descend	case_insensitive=true
+A*/b	a	pruned
+[A-B]/c	a	descend	case_insensitive=true
+[A-B]/c	a	pruned
+{A,B}/c	b	descend	case_insensitive=true
+{A,B}/c	b	pruned
+
+## cross.segment.brace.dirs
+{a/b,c}/d	a	descend
+{a/b,c}/d	c	descend
+{a/b,c}/d	a/b	descend
+{a/b,c}/d	b	pruned
+{a/b,c}/d	a/b/d	match
+{a/b,c}/d	c/d	match
+
+## sandwiched.globstar.dirs
+**/a/**	a	descend-match
+**/a/**	b	descend
+**/a/**	b/a	descend-match
+**/a/**	a/b	descend-match
+**/a/**	.b	pruned
+**/a/**	.b	descend	dot=true
+
+## single.branch.brace.with.sep
+# A `/` inside a single-branch brace stays a structural separator (§10.4),
+# so `x{a/b}y*` means the two-segment pattern `x{a` / `b}y*`.
+x{a/b}y*	x{a	descend
+x{a/b}y*	x{a/b}y	match
+x{a/b}y*	x{a/b}yz	match
+x{a/b}y*	x	pruned
+x{a/b}y*	xa	pruned
+
+## nested.brace.globstar.dirs
+# `d/bb` lies below `d` and matches no expansion: not everything below.
+d/{?,a*}{,/**}	d	descend	dot=true
+{a/{**,},x}/y	a	descend
+{a/{**,},x}/**	a	descend-match
+{a/{**,},x}/**	a/	descend-match
+**/a/b	/a	descend
+
+## nfa.int32.full
+# 31 elements plus accept fill a 32-state set, the JS int32 limit:
+# match_dir stays exact.
+**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/a	a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a	descend-match
+**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/a	a/a/a/a/a/a/a/a/a/a/a/a/a/a/a	descend
+
+## brace.trailing-sep.lenient-globstar-boundary
+# A brace-trailing `/` beside `**` keeps the lenient boundary (§9.5), so a
+# `//` subtree is not pruned.
+{src/,lib/}**/*.ts	src//sub	descend
+{src/,lib/}**/*.ts	src/sub	descend
+{a,/**}/{**/x,b}	a//p	descend
+
+# ============================================================================
+# all-below — `descend-all` / `descend-all-match` (GLOB_SPEC §15.5).
+# "Every path below the dir matches": is_match(dir + "/" + s) for every `s`
+# of one or more non-empty segments. A consumer that excludes FILES by glob
+# may skip a whole directory only on these two results.
+# ============================================================================
+
+## all-below.rolldown.watch.exclude — the motivating table
+/p/*.log	/p/src	pruned	dot=true
+/p/dist	/p/dist	match	dot=true
+/p/src/**/*.js	/p/src	descend	dot=true
+/p/dist/**	/p/dist	descend-all-match	dot=true
+**/node_modules/**	/p/node_modules	descend-all-match	dot=true
+**/node_modules/**	/p/node_modules/pkg	descend-all-match	dot=true
+**	/p/a	descend-all-match	dot=true
+
+## all-below.trailing.globstar
+/p/dist/**	/p/dist/a/b	descend-all-match	dot=true
+/p/dist/**	/p	descend	dot=true
+/p/dist/**	/p/src	pruned	dot=true
+**/node_modules/**	/p	descend	dot=true
+**/node_modules/**	/p/src	descend	dot=true
+/p/{dist,build}/**	/p/build	descend-all-match	dot=true
+**/{node_modules,.git}/**	/p/.git	descend-all-match	dot=true
+
+## all-below.globstar.then.any.segment
+# `**/*` and `**/?*` take every non-empty name, so they cover like `**`.
+/p/dist/**/*	/p/dist	descend-all	dot=true
+/p/dist/**/*	/p/dist/a	descend-all-match	dot=true
+/p/dist/**/?*	/p/dist	descend-all	dot=true
+**/*	/p/a	descend-all-match	dot=true
+# A brace with a bare `*` branch takes every name too.
+/p/dist/**/{a,*}	/p/dist	descend-all	dot=true
+/p/dist/**/{*.js,*}	/p/dist	descend-all	dot=true
+
+## all-below.one_construct_cover (§15.5)
+**/{?,??*}	a	descend-all-match	dot=true
+{a/*,a/*/**}	a	descend-all	dot=true
+
+## all-below.not.covered
+# Some path below escapes the pattern: `descend`, never `descend-all`.
+# /p/dist/a — no `.js`
+# /p/dist/a — `*/**` needs two segments
+/p/dist/*/**	/p/dist	descend	dot=true
+/p/dist/*/**	/p/dist/a	descend-all-match	dot=true
+# /p/dist/a/b — `*` is one segment
+/p/dist/*	/p/dist	descend	dot=true
+# /p/dist/ab — `?` is one character
+/p/dist/**/?	/p/dist	descend	dot=true
+# /p/dist/.h — the class refuses the dot
+/p/dist/**/[!.]*	/p/dist	descend	dot=true
+# /p/foo.log/a — the dir matches, its files don't
+**/*.log	/p/foo.log	descend-match	dot=true
+# Branches that split the names by length cover together, but each
+# element is asked to take every name on its own (GLOB_SPEC §15.5):
+# not provable. A union of the same two is judged as their brace
+# (corpus-multi-dir.txt).
+{**/?,**/??*}	a	descend-match	dot=true
+# /p/abc/xyz — no branch takes three characters
+{**/?,**/??}	/p/abc	descend	dot=true
+{?/**/?,**/??*}	a	descend	dot=true
+
+## all-below.dot.false.never.covers
+# /p/dist/.cache escapes every wildcard under dot=false.
+/p/dist/**	/p/dist	descend-match
+/p/dist/**/*	/p/dist	descend
+**/node_modules/**	/p/node_modules	descend-match
+**	/p/a	descend-match
+
+## all-below.case.insensitive
+/P/Dist/**	/p/dist	descend-all-match	dot=true,case_insensitive=true
+Café/*/x	CAFÉ	descend	case_insensitive=true
+Café/*/x	CAFE	pruned	case_insensitive=true
+Café/**	CAFÉ	descend-all-match	dot=true,case_insensitive=true
+/P/Dist/**	/p/dist	pruned	dot=true
+
+## all-below.empty.dir.is.the.walk.root
+# Children of the empty dir are `s`, not `/s`.
+**		descend-all-match	dot=true
+**/*		descend-all-match	dot=true
+*/**		descend	dot=true
+src/**		descend	dot=true
+
+## all-below.not.provable
+# Covered in fact, but only through classes: the simulation steps through
+# wildcards alone, so it answers the safe `descend`.
+/p/dist/**/{a*,[!a]*}	/p/dist	descend	dot=true
+
+## all-below.negated.pattern.covers.where.the.body.prunes
+!/p/src/**	/p/dist	descend-all-match	dot=true
+
+## all-below.long.tail
+# Three wildcard segments after `**`: `a/x/y` is below `a/x` and does
+# not match, so `a/x` is not covered; below `a/x/y` every path has the
+# four segments, though `a/x/y` itself does not.
+a/**/*/*/*	a/x	descend	dot=true
+a/**/*/*/*	a/x/y	descend-all	dot=true
+a/**/*/*/*	a/x/y/z	descend-all-match	dot=true
+
+## all-below.cap
+# The proof feeds wildcard-only segments until the states that take one
+# repeat, and gives up past 65: beside a `**`, a chain of 64 such
+# segments is proven and one of 65 gets the safe `descend`, in graphs of
+# any size.
+d/{**,*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*}	d	descend-all-match	dot=true
+d/{**,*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*}	d	descend-match	dot=true
+d/{**,*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/a}	d	descend-all-match	dot=true
+d/{**,?*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*}	d	descend-all-match	dot=true
+d/{**,?*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*}	d	descend-match	dot=true
+d/{**,*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*}	d/q	descend-all-match	dot=true
+d/{**,*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*}	d/q	descend-match	dot=true
+{**,*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*}		descend-all-match	dot=true
+{**,*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*}		descend-match	dot=true
+
+## match_dir.roles (§15.1)
+# A pattern that selects files decides whether a folder is worth walking
+# into; one that excludes files, whether a folder can be skipped whole.
+src/**/*.ts	lib	pruned	dot=true
+src	src	match	dot=true
+src/**/*.ts	src	descend	dot=true
+src{,/**/*.ts}	src	descend-match	dot=true
+dist/**	dist	descend-all-match	dot=true
+**	a	descend-all-match	dot=true
+# A file pattern matching the folder's own path says nothing about the
+# files below it.
+**/*.log	x.log	descend-match	dot=true
+# A negated pattern is always worth walking, and says whether the folder
+# itself matches (§15.4).
+!**/*.ts		descend-match	dot=true
+!**/*.ts	src	descend-match	dot=true
+!**/*.ts	a.ts	descend	dot=true
+!**/*.ts	x/y.ts	descend	dot=true
+
+## graph.nodes.that.reach.no.end
+# The graph links no node that reaches no end of the pattern (theory
+# note 03, §3.3); the answers are those of the expansions.
+/{,/{,a},}{,/}	//a	match
+/{,/{,a},}{,/}	//a/	match
+/{,/{,a},}{,/}	//b	pruned
+x/{,/{,a},}{,/{,**/}}*	x//ay	descend-all-match	dot=true
+x/{,/{,a},}{,/{,**/}}*	x/a/y	pruned
+x/{,/{,a},}{,/{,**/}}*	x	descend
+
+## big.dot_false
+{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}	.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb	pruned
+{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}/**/z	bbbbbbbbbbbbbbbbbbbbbbbbbbbb/.h	pruned
+{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}{?,b,/}/**/z	bbbbbbbbbbbbbbbbbbbbbbbbbbbb/.h	descend	dot=true
+
+## root.all_below
+# The root is below nothing; a tail of two segments is not every path (§15.5).
+**/*/*		descend	dot=true
+**/*/*	x	descend-all	dot=true

@@ -1,0 +1,60 @@
+# ============================================================================
+# corpus-windows.txt — Windows-only corpus (loaded only when target is Windows)
+#
+# On Windows, `\` counts as a path separator (via std::path::is_separator).
+# These rows assert the Windows-specific behavior — their expectations differ
+# on Unix (see corpus-unix.txt for the symmetric assertions).
+#
+# Format: PATTERN<TAB>PATH<TAB>EXPECTED[<TAB>FLAGS]
+# ============================================================================
+
+## path.separator.backslash.equivalent
+# `\` in path is treated as `/` — the spec separator.
+a/b	a\b	match
+src/main.rs	src\main.rs	match
+
+## path.separator.backslash.consecutive
+# A pattern `/` takes exactly ONE separator byte (§7.4, §14.2), whichever of `/` and `\` it is. A run of two does not match,
+# the same as `a/b` against `a//b` in corpus.txt.
+a/b	a\\b	no-match
+a/b	a/\b	no-match
+a/b	a\/b	no-match
+
+## path.separator.backslash.no_cross
+# Wildcards still refuse to cross `\` on Windows (it's a separator).
+*	a\b	no-match
+?	a\b	no-match
+foo*bar	foo\bar	no-match
+
+## path.separator.backslash.globstar_unc_and_dot (§9.5, §12)
+# A globstar takes a run of `\` as it takes one of `/`, a UNC path starts
+# with two separators, and a name after `\` is a name that `dot` guards.
+a/**/b	a\\b	match
+a/**/b	a/\b	match
+**/foo	\\server\share\foo	match
+a/*	a\.b	no-match	dot=false
+a/*	a\.b	match	dot=true
+
+## charclass.negated.backslash_short_circuit
+# Negated class short-circuits on path `\` (it's a separator on Windows).
+# On Unix `\` is a regular byte and would match — see corpus-unix.txt.
+[^abc]	\	no-match
+
+## charclass.positive.literal_backslash_dead_on_windows
+# On Windows `\` ∈ Seps, and classes are segment-local (§8.2). Positive
+# classes that list `\` silently don't match `\` — the user's intent
+# is fundamentally incompatible with the platform's segment rules.
+# Same principle as parser-rejected `[/]`: separator-as-class-member
+# has no coherent semantics under segment-local. Unix behaves
+# oppositely (`\` ∉ Seps, matches as a regular byte) — see corpus-unix.txt.
+[\\]	\	no-match
+[\\a]	\	no-match
+
+## escaped-backslash.literal-never-separator
+# Only / separates in patterns (§2.2); a separator byte never matches
+# literal content, so an escaped backslash cannot match on Windows.
+a\\b	a\b	no-match
+a\\b	a/b	no-match
+# Every metacharacter escaped, led by an escaped backslash: see
+# corpus-unix.txt for the matching side.
+\\/$^+.()=!|,.*	\/$^+.()=!|,.*	no-match

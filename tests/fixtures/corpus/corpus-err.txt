@@ -1,0 +1,65 @@
+# ============================================================================
+# corpus-err.txt — parse errors the other files do not already pin
+# Format: PATTERN<TAB>-<TAB>err:Kind (the single-pattern row format)
+# Kind is a GlobError variant name (see spec §6). Every pattern MUST
+# raise that error at compile time.
+# ============================================================================
+
+## empty
+	-	err:Empty
+# §6.1: `!` and `!!` negate nothing.
+!	-	err:Empty
+!!	-	err:Empty
+!!!	-	err:Empty
+
+## trailing.backslash
+foo\	-	err:TrailingBackslash
+\	-	err:TrailingBackslash
+a/b/c\	-	err:TrailingBackslash
+# §8.3: the pattern ends inside a class's escape.
+[a\	-	err:TrailingBackslash
+
+## unterminated.class
+[	-	err:UnterminatedClass@0
+[abc	-	err:UnterminatedClass@0
+foo[abc	-	err:UnterminatedClass@3
+[a-	-	err:UnterminatedClass@0
+
+## posix.first_bracket_literal_unterminated
+# POSIX first-`]` rule (§8.5): a leading `]` is a member, so no closer
+# is left (`[]` itself is in corpus-class.txt).
+foo[]	-	err:UnterminatedClass@3
+# The first `]` of `[]` is a member (§8.5), so the class stays open.
+\\/$^+?.()=!|{},[].*	-	err:UnterminatedClass@16
+
+## unterminated.brace
+{	-	err:UnterminatedBrace@0
+{a	-	err:UnterminatedBrace@0
+{a,b	-	err:UnterminatedBrace@0
+{a,{b,c}	-	err:UnterminatedBrace@0
+foo{a,b	-	err:UnterminatedBrace@3
+# Behind a `!` the brace is still open.
+!{a,b	-	err:UnterminatedBrace@1
+# A position counts bytes of the UTF-8 pattern (§6.3): `é` is two.
+é{a	-	err:UnterminatedBrace@2
+a/{b,c	-	err:UnterminatedBrace@2
+
+## invalid.range
+# A first-position `]` starts a range too (§8.5), and `!` is below `]`;
+# the plain reversed ranges are in corpus-class.txt and corpus-case.txt.
+[]-!]	-	err:InvalidRange@1
+# A class takes characters: in `[é-a]` the range starts at `é`, byte 1.
+[é-a]	-	err:InvalidRange@1
+
+## too.deep.nesting
+# 33 levels of brace nesting, one past the limit, with branches or without
+{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{a}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}	-	err:BraceNestingTooDeep
+{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,{a,b}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}	-	err:BraceNestingTooDeep
+
+## escaped.separator
+# `\/` is rejected: a `/` can never appear inside a file name on any
+# platform, so an escaped separator has no possible match (spec §4.2).
+\/	-	err:EscapedSeparator@0
+a\/b	-	err:EscapedSeparator@1
+{a\/b,c}	-	err:EscapedSeparator@2
+**/a\/b	-	err:EscapedSeparator@4

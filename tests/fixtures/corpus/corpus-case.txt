@@ -1,0 +1,514 @@
+# ============================================================================
+# corpus-case.txt — case-insensitive matching
+# (CompileOptions::case_insensitive — see GLOB_SPEC.md §13)
+#
+# Mixed case is intentional throughout — both PATTERNS and PATHS use
+# scrambled case (lower/upper/Title/sCrAmBlEd) to ensure the implementation
+# folds in BOTH directions, not just one. A row like
+#
+#     ReAdMe   rEaDmE   match
+#
+# would silently pass if either side were canonicalized at parse/compile.
+#
+# Format: PATTERN<TAB>PATH<TAB>EXPECTED[<TAB>FLAGS]
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Pure literals
+# Three pattern forms × matching mixed path cases:
+#   - all-lower (typical user)
+#   - all-upper
+#   - sCrAmBlEd (stress)
+# ----------------------------------------------------------------------------
+
+## case.sensitivity.default
+Foo	foo	no-match
+Foo	Foo	match
+[A-Z]	a	no-match
+[A-Z]	A	match
+*.TS	main.ts	no-match
+*.TS	main.TS	match
+
+## case.literal_lower_pattern
+readme	README	match	case_insensitive=true
+readme	Readme	match	case_insensitive=true
+readme	readme	match	case_insensitive=true
+readme	xyzme	no-match	case_insensitive=true
+src/main.rs	SRC/MAIN.RS	match	case_insensitive=true
+src/main.rs	src/Main.rs	match	case_insensitive=true
+src/main.rs	SrC/mAiN.Rs	match	case_insensitive=true
+
+## case.literal_upper_pattern
+README	readme	match	case_insensitive=true
+README	README	match	case_insensitive=true
+README	rEaDmE	match	case_insensitive=true
+README	xyzme	no-match	case_insensitive=true
+SRC/MAIN.RS	src/main.rs	match	case_insensitive=true
+SRC/MAIN.RS	SRC/MAIN.RS	match	case_insensitive=true
+SRC/MAIN.RS	SrC/mAiN.rS	match	case_insensitive=true
+
+## case.literal_mixed_pattern
+ReAdMe	rEaDmE	match	case_insensitive=true
+ReAdMe	README	match	case_insensitive=true
+ReAdMe	readme	match	case_insensitive=true
+ReAdMe	README2	no-match	case_insensitive=true
+SrC/MaIn.Rs	sRc/mAiN.rS	match	case_insensitive=true
+SrC/MaIn.Rs	SRC/MAIN.RS	match	case_insensitive=true
+SrC/MaIn.Rs	src/main.rs	match	case_insensitive=true
+fOo.BaR.bAz	FoO.bAr.BaZ	match	case_insensitive=true
+fOo.BaR.bAz	foo.BAR.baz	match	case_insensitive=true
+fOo.BaR.bAz	FOO.BAR.BAZ	match	case_insensitive=true
+fOo.BaR.bAz	xoo.bar.baz	no-match	case_insensitive=true
+
+# ----------------------------------------------------------------------------
+# `*` `?` `[...]` (mixed case in pattern AND path)
+# ----------------------------------------------------------------------------
+
+## case.star_extension_lower_pattern
+*.ts	main.TS	match	case_insensitive=true
+*.ts	MAIN.tS	match	case_insensitive=true
+*.ts	Main.Ts	match	case_insensitive=true
+*.ts	main.RS	no-match	case_insensitive=true
+foo*	FOOBAR	match	case_insensitive=true
+foo*	FoOBaR	match	case_insensitive=true
+foo*	BAR	no-match	case_insensitive=true
+*bar*	FOOBARBAZ	match	case_insensitive=true
+*bar*	FoObArBaZ	match	case_insensitive=true
+*bar*	foobaz	no-match	case_insensitive=true
+
+## case.star_extension_upper_pattern
+*.TS	main.ts	match	case_insensitive=true
+*.TS	main.Ts	match	case_insensitive=true
+*.TS	main.TS	match	case_insensitive=true
+*.TS	main.rs	no-match	case_insensitive=true
+FOO*	foobar	match	case_insensitive=true
+FOO*	FoOBaR	match	case_insensitive=true
+*BAR*	foobarbaz	match	case_insensitive=true
+*BAR*	foobaz	no-match	case_insensitive=true
+
+## case.star_extension_mixed_pattern
+*.tS	main.Ts	match	case_insensitive=true
+*.Ts	MAIN.tS	match	case_insensitive=true
+*.tSx	main.TSX	match	case_insensitive=true
+*.tSx	MAIN.tSx	match	case_insensitive=true
+*.Tsx	main.RS	no-match	case_insensitive=true
+*.Tsx		no-match	case_insensitive=true
+fOo*	FoOBar	match	case_insensitive=true
+fOo*	fooBAR	match	case_insensitive=true
+fOo*	FOO	match	case_insensitive=true
+*BaR*	FOObarBAZ	match	case_insensitive=true
+*BaR*	FOObAr	match	case_insensitive=true
+*BaR*	foobaz	no-match	case_insensitive=true
+*.{tS,Ts,TS}	main.tsX	no-match	case_insensitive=true
+
+## case.star_middle_segment
+A*b*C	axBYc	match	case_insensitive=true
+a*B*c	AxByc	match	case_insensitive=true
+a*B*c	AXxBYC	match	case_insensitive=true
+a*B*c	axxxxYc	no-match	case_insensitive=true
+A*b*C	abc	match	case_insensitive=true
+xY*Zw	XYxZW	match	case_insensitive=true
+
+## case.question_basic
+?.tS	A.ts	match	case_insensitive=true
+?.Ts	x.TS	match	case_insensitive=true
+?.tS	5.tS	match	case_insensitive=true
+?.tS	5.RS	no-match	case_insensitive=true
+???.tXt	abc.TXT	match	case_insensitive=true
+???.tXt	XYZ.txt	match	case_insensitive=true
+???.tXt	ab.txt	no-match	case_insensitive=true
+F?o	FoO	match	case_insensitive=true
+F?o	fXo	match	case_insensitive=true
+fOo?bAr	FOOXBAR	match	case_insensitive=true
+fOo?bAr	fooXbar	match	case_insensitive=true
+
+## case.class_letter_set_lower_pattern
+[abc].ts	A.TS	match	case_insensitive=true
+[abc].ts	B.tS	match	case_insensitive=true
+[abc].ts	c.ts	match	case_insensitive=true
+[abc].ts	D.ts	no-match	case_insensitive=true
+[xyz]	X	match	case_insensitive=true
+[xyz]	y	match	case_insensitive=true
+[xyz]	Z	match	case_insensitive=true
+[xyz]	W	no-match	case_insensitive=true
+
+## case.class_letter_set_upper_pattern
+[ABC].TS	a.ts	match	case_insensitive=true
+[ABC].TS	b.Ts	match	case_insensitive=true
+[ABC].TS	d.ts	no-match	case_insensitive=true
+[XYZ]	x	match	case_insensitive=true
+[XYZ]	w	no-match	case_insensitive=true
+
+## case.class_letter_set_mixed_pattern
+[aBc].tS	a.ts	match	case_insensitive=true
+[aBc].tS	B.tS	match	case_insensitive=true
+[aBc].tS	C.Ts	match	case_insensitive=true
+[aBc].tS	D.ts	no-match	case_insensitive=true
+[xYz]	X	match	case_insensitive=true
+[xYz]	y	match	case_insensitive=true
+[xYz]	Z	match	case_insensitive=true
+[xYz]	W	no-match	case_insensitive=true
+[fOoBaR]	o	match	case_insensitive=true
+[fOoBaR]	A	match	case_insensitive=true
+[fOoBaR]	x	no-match	case_insensitive=true
+
+## case.class_letter_range
+[A-z].tS	a.tS	match	case_insensitive=true
+# Note: [A-z] in ASCII is A..Z + [\]^_` + a..z — letters and a few symbols
+[A-z].tS	A.Ts	match	case_insensitive=true
+[A-z].tS	0.tS	no-match	case_insensitive=true
+[A-z].rs	A.RS	match	case_insensitive=true
+[A-z].rs	z.rs	match	case_insensitive=true
+[M-P].txt	N.TXT	match	case_insensitive=true
+[M-P].txt	o.txt	match	case_insensitive=true
+[M-P].txt	a.txt	no-match	case_insensitive=true
+[A-K][L-z].rs	bM.RS	match	case_insensitive=true
+[A-K][L-z].rs	BM.rs	match	case_insensitive=true
+
+## case.class_mixed_range_and_byte
+[A-z0-9_].rS	x.RS	match	case_insensitive=true
+[A-z0-9_].rS	5.rS	match	case_insensitive=true
+[A-z0-9_].rS	_.rs	match	case_insensitive=true
+[A-z0-9_].rS	-.rs	no-match	case_insensitive=true
+[A-Z_-].tXt	A.TXT	match	case_insensitive=true
+[A-Z_-].tXt	-.TxT	match	case_insensitive=true
+
+## case.class_negated
+[^A-z].tXt	A.txt	no-match	case_insensitive=true
+[^A-z].tXt	0.tXt	match	case_insensitive=true
+[^A-z].tXt	a.txt	no-match	case_insensitive=true
+[^xYz].rS	x.rs	no-match	case_insensitive=true
+[^xYz].rS	a.RS	match	case_insensitive=true
+[^A-Za-z]	5	match	case_insensitive=true
+[^A-Za-z]	A	no-match	case_insensitive=true
+
+## case.class_with_special_letters_only
+# `[a-y]` skips `z` — case-insensitive should still skip `z`/`Z`.
+[a-y]	A	match	case_insensitive=true
+[a-y]	Y	match	case_insensitive=true
+[a-y]	z	no-match	case_insensitive=true
+[a-y]	Z	no-match	case_insensitive=true
+# Mixed: pattern in upper, path in lower
+[A-Y]	q	match	case_insensitive=true
+[A-Y]	Z	no-match	case_insensitive=true
+
+# ----------------------------------------------------------------------------
+# Globstar `**` and brace `{a,b}` (scrambled patterns)
+# ----------------------------------------------------------------------------
+
+## case.globstar_lower_pattern
+**/*.ts	src/Main.TS	match	case_insensitive=true
+**/*.ts	A/B/c.tS	match	case_insensitive=true
+**/*.ts	main.TS	match	case_insensitive=true
+src/**	SRC/Main/lib.rs	match	case_insensitive=true
+src/**	src/	match	case_insensitive=true
+src/**	other/main.rs	no-match	case_insensitive=true
+src/**/main.rs	SRC/CLI/MAIN.RS	match	case_insensitive=true
+
+## case.globstar_upper_pattern
+**/*.TS	src/Main.ts	match	case_insensitive=true
+**/*.TS	a/b/c.Ts	match	case_insensitive=true
+SRC/**	src/Main/lib.rs	match	case_insensitive=true
+SRC/**/MAIN.RS	src/cli/main.rs	match	case_insensitive=true
+SRC/**/MAIN.RS	src/cli/lib.rs	no-match	case_insensitive=true
+
+## case.globstar_mixed_pattern
+**/*.tS	src/Main.ts	match	case_insensitive=true
+**/*.Ts	SRC/MAIN.TS	match	case_insensitive=true
+**/*.tS	A/b/C/d.TS	match	case_insensitive=true
+sRc/**	src/Main/Lib.rs	match	case_insensitive=true
+sRc/**	OTHER/main.rs	no-match	case_insensitive=true
+sRc/**/MaIn.rS	src/Main.rs	match	case_insensitive=true
+sRc/**/MaIn.rS	SRC/CLI/MAIN.rs	match	case_insensitive=true
+sRc/**/MaIn.rS	src/cli/lib.rs	no-match	case_insensitive=true
+SrC/**/cLi/**/*.tS	src/main/CLI/cmd/run.TS	match	case_insensitive=true
+SrC/**/cLi/**/*.tS	src/cli/main.ts	match	case_insensitive=true
+
+## case.globstar_with_question
+sRc/**/?.tS	src/cli/A.tS	match	case_insensitive=true
+sRc/**/?.tS	src/cli/CMD/X.ts	match	case_insensitive=true
+sRc/**/?.tS	src/cli/ab.TS	no-match	case_insensitive=true
+
+## case.brace_lower_pattern
+*.{ts,tsx}	main.TS	match	case_insensitive=true
+*.{ts,tsx}	MAIN.tSx	match	case_insensitive=true
+*.{ts,tsx}	main.RS	no-match	case_insensitive=true
+{src,lib}/*.rs	SRC/Main.rs	match	case_insensitive=true
+{src,lib}/*.rs	LIB/main.RS	match	case_insensitive=true
+{src,lib}/*.rs	docs/main.rs	no-match	case_insensitive=true
+
+## case.brace_upper_pattern
+*.{TS,TSX}	main.ts	match	case_insensitive=true
+*.{TS,TSX}	main.Ts	match	case_insensitive=true
+{SRC,LIB}/*.RS	src/main.rs	match	case_insensitive=true
+{SRC,LIB}/*.RS	lib/Main.RS	match	case_insensitive=true
+TEST.{JPG,PNG}	test.jpg	match	case_insensitive=true
+TEST.{JPG,PNG}	TeSt.PnG	match	case_insensitive=true
+
+## case.brace_mixed_pattern
+*.{tS,Ts}	main.TS	match	case_insensitive=true
+{sRc,LiB}/*.rS	SRC/main.rs	match	case_insensitive=true
+{sRc,LiB}/*.rS	lib/Main.RS	match	case_insensitive=true
+{sRc,LiB}/*.rS	docs/main.rs	no-match	case_insensitive=true
+{fOo,bAr}.tXt	FOO.txt	match	case_insensitive=true
+{fOo,bAr}.tXt	bar.TXT	match	case_insensitive=true
+{fOo,bAr}.tXt	BAZ.txt	no-match	case_insensitive=true
+TeSt.{jPg,pNg,gIf}	test.jpg	match	case_insensitive=true
+TeSt.{jPg,pNg,gIf}	TEST.png	match	case_insensitive=true
+TeSt.{jPg,pNg,gIf}	TeSt.GiF	match	case_insensitive=true
+TeSt.{jPg,pNg,gIf}	test.bmp	no-match	case_insensitive=true
+
+## case.brace_nested
+{fOo,{bAr,bAz}}	foo	match	case_insensitive=true
+{fOo,{bAr,bAz}}	BAR	match	case_insensitive=true
+{fOo,{bAr,bAz}}	BAZ	match	case_insensitive=true
+{fOo,{bAr,bAz}}	qux	no-match	case_insensitive=true
+{{a,B},{C,d}}.{tS,rS}	A.tS	match	case_insensitive=true
+{{a,B},{C,d}}.{tS,rS}	c.RS	match	case_insensitive=true
+{{a,B},{C,d}}.{tS,rS}	x.ts	no-match	case_insensitive=true
+
+## case.brace_with_globstar
+{sRc,LiB}/**/*.{tS,jS}	src/main.TS	match	case_insensitive=true
+{sRc,LiB}/**/*.{tS,jS}	LIB/A/B.js	match	case_insensitive=true
+{sRc,LiB}/**/*.{tS,jS}	docs/x.ts	no-match	case_insensitive=true
+{sRc,LiB,TeStS}/**/MaIn.{rS,Ts}	src/Main.rs	match	case_insensitive=true
+{sRc,LiB,TeStS}/**/MaIn.{rS,Ts}	TESTS/cli/MAIN.RS	match	case_insensitive=true
+{sRc,LiB,TeStS}/**/MaIn.{rS,Ts}	src/cli/lib.rs	no-match	case_insensitive=true
+
+## case.brace_cartesian
+{fOo,bAr}{bAz,qUx}	FOOBAZ	match	case_insensitive=true
+{fOo,bAr}{bAz,qUx}	barQUX	match	case_insensitive=true
+{fOo,bAr}{bAz,qUx}	BarBaz	match	case_insensitive=true
+{fOo,bAr}{bAz,qUx}	BAZBAR	no-match	case_insensitive=true
+
+# ----------------------------------------------------------------------------
+# Cross-construct combinations (the gnarly stuff)
+# ----------------------------------------------------------------------------
+
+## case.class_inside_brace
+{[A-z]*,LiCeNsE}	HELLO	match	case_insensitive=true
+{[A-z]*,LiCeNsE}	hello	match	case_insensitive=true
+{[A-z]*,LiCeNsE}	License	match	case_insensitive=true
+{[A-z]*,LiCeNsE}	123abc	no-match	case_insensitive=true
+
+## case.deep_globstar_with_class_negation
+{sRc,TeStS}/**/[A-z]*.{tS,rS}	src/A/Main.RS	match	case_insensitive=true
+{sRc,TeStS}/**/[A-z]*.{tS,rS}	TESTS/cli/Helper.ts	match	case_insensitive=true
+{sRc,TeStS}/**/[A-z]*.{tS,rS}	src/A/123.ts	no-match	case_insensitive=true
+
+# ----------------------------------------------------------------------------
+# Escape interaction (\X under case_insensitive)
+# ----------------------------------------------------------------------------
+
+## case.escape_letters
+\F\o\O	FOO	match	case_insensitive=true
+\F\o\O	foo	match	case_insensitive=true
+\f\O\o	FoO	match	case_insensitive=true
+\A\B\C.\T\X\T	abc.TXT	match	case_insensitive=true
+\A\B\C.\T\X\T	AbC.tXt	match	case_insensitive=true
+# Escaped meta chars must still be literals — case_insens doesn't change that
+\*	*	match	case_insensitive=true
+\*	A	no-match	case_insensitive=true
+\?	?	match	case_insensitive=true
+
+# ----------------------------------------------------------------------------
+# Letters past ASCII (simple case folding, §13)
+# ----------------------------------------------------------------------------
+
+## case.past_ascii
+# A letter past ASCII matches its cases past ASCII, in a literal and in a
+# class, and only under the option.
+CaFé.tXt	cafÉ.txt	match	case_insensitive=true
+CaFé.tXt	café.TXT	match	case_insensitive=true
+CaFé.tXt	CaFé.tXt	match	case_insensitive=true
+CaFé.tXt	cafÉ.txt	no-match
+mÜnChEn.lOg	mÜnChEn.LoG	match	case_insensitive=true
+mÜnChEn.lOg	München.LOG	match	case_insensitive=true
+münchen.log	mÜnchen.LOG	match	case_insensitive=true
+**/Café/*.md	docs/CAFÉ/a.MD	match	case_insensitive=true
+{café,thé}.txt	THÉ.TXT	match	case_insensitive=true
+fOo[É]bAr	FOOéBAR	match	case_insensitive=true
+fOo[É]bAr	FOO[É]BAR	no-match	case_insensitive=true
+[à-ÿ]x	Éx	match	case_insensitive=true
+[à-ÿ]x	Éx	no-match
+[!é]x	Éx	no-match	case_insensitive=true
+[!é]x	Ex	match	case_insensitive=true
+# Σ, σ and ς are cases of one another, and so are ß and ẞ, but not ss:
+# one character never folds to two.
+σοφία	ΣΟΦΊΑ	match	case_insensitive=true
+λόγος	ΛΌΓΟΣ	match	case_insensitive=true
+straße	STRAẞE	match	case_insensitive=true
+straße	STRASSE	no-match	case_insensitive=true
+# A character past ASCII is never a case of an ASCII one: the Kelvin sign
+# K (U+212A) and the long s ſ (U+017F) match only themselves.
+k	K	no-match	case_insensitive=true
+K	k	no-match	case_insensitive=true
+K	K	no-match	case_insensitive=true
+K	K	match	case_insensitive=true
+s	ſ	no-match	case_insensitive=true
+ſ	S	no-match	case_insensitive=true
+[a-z]	K	no-match	case_insensitive=true
+[!a-z]	ſ	match	case_insensitive=true
+# A character without other cases matches only itself.
+中文/*.TXT	中文/a.txt	match	case_insensitive=true
+[一-龥]	中	match	case_insensitive=true
+
+# ----------------------------------------------------------------------------
+# Interaction with dot protection (independent flags)
+# ----------------------------------------------------------------------------
+
+## case.dot_protection
+*.tXt	.TXT	no-match	case_insensitive=true,dot=false
+*.tXt	.TXT	match	case_insensitive=true,dot=true
+**/*.rS	a/.B/main.rs	no-match	case_insensitive=true,dot=false
+**/*.rS	a/.B/main.rs	match	case_insensitive=true,dot=true
+[^A-z]X.lOg	.X.log	no-match	case_insensitive=true,dot=false
+[^A-z]X.lOg	.X.log	match	case_insensitive=true,dot=true
+
+# ----------------------------------------------------------------------------
+# Case-significant by default (sanity rows for the off-state)
+# ----------------------------------------------------------------------------
+
+## case.disabled_default
+*.tS	main.TS	no-match
+[A-z].tS	a.tS	match
+[A-z].tS	a.ts	no-match
+@(ReAdMe|LiCeNsE)	readme	no-match
+{sRc,LiB}/main.rs	SRC/main.rs	no-match
+
+# ----------------------------------------------------------------------------
+# Range validation is SYNTACTIC: it compares the code points as written, and
+# case_insensitive does NOT relax it — `[a-A]` is invalid because U+0061 >
+# U+0041, regardless of how the class would be matched. Same patterns error
+# identically with the flag on or off.
+# ----------------------------------------------------------------------------
+
+## case.range_validity_independent_of_flag
+[a-A]	-	err:InvalidRange	case_insensitive=true
+[m-P]	-	err:InvalidRange	case_insensitive=true
+[z-a]	-	err:InvalidRange	case_insensitive=true
+[Z-A]	-	err:InvalidRange	case_insensitive=true
+# And without the flag — same error.
+[a-A]	-	err:InvalidRange
+[m-P]	-	err:InvalidRange
+[z-a]	-	err:InvalidRange
+
+# ----------------------------------------------------------------------------
+# Realistic case-insensitive use cases (Windows / macOS scenarios)
+# ----------------------------------------------------------------------------
+
+## case.realistic_windows_paths
+**/pRoGrAm*/**	C:/Program Files (x86)/App/setup.exe	match	case_insensitive=true
+**/pRoGrAm*/**	c:/program files/app.exe	match	case_insensitive=true
+**/*.{eXe,DlL,mSi}	C:/Windows/System32/kernel32.dll	match	case_insensitive=true
+**/*.{eXe,DlL,mSi}	C:/temp/installer.MSI	match	case_insensitive=true
+**/*.{eXe,DlL,mSi}	C:/data/notes.txt	no-match	case_insensitive=true
+
+## case.realistic_macos_paths
+**/lIbRaRy/**	Users/X/library/Caches/foo	match	case_insensitive=true
+**/.dS_StOrE	src/.DS_STORE	match	case_insensitive=true,dot=true
+**/dOcUmEnTs/**/*.pDf	users/x/DOCUMENTS/A/B/file.PDF	match	case_insensitive=true
+
+## case.realistic_node_project
+**/nOdE_mOdUlEs/**	A/B/Node_Modules/lodash/index.js	match	case_insensitive=true
+**/pAcKaGe.JsOn	src/package.json	match	case_insensitive=true
+**/{tSCoNfIg,TsCoNfIg}.{jSoN,JsOn}	build/TsConfig.JSON	match	case_insensitive=true
+
+## ci.class.ranges (§13)
+# Folding applies to letters only: `@`, `[`, `` ` `` and `{` sit next to
+# the letters in ASCII and must stay out of a folded range.
+[@-Z]	b	match	case_insensitive=true
+[@-Z]	`	no-match	case_insensitive=true
+[a-~]	[	no-match	case_insensitive=true
+[Z]	z	match	case_insensitive=true
+[`]	@	no-match	case_insensitive=true
+[A-[]	{	no-match	case_insensitive=true
+[a-{]	[	no-match	case_insensitive=true
+[a-z]	@	no-match	case_insensitive=true
+a@b	a`b	no-match	case_insensitive=true
+a\[b	a{b	no-match	case_insensitive=true
+[a-a]	a	match
+
+## case.sensitive.default_literal
+Foo	FOO	no-match
+README	README	match
+README	readme	no-match
+src/Main.rs	src/Main.rs	match
+src/Main.rs	src/main.rs	no-match
+SCREAM.TXT	SCREAM.TXT	match
+SCREAM.TXT	scream.txt	no-match
+
+## case.sensitive.default_class
+[A-Z]	Z	match
+[A-Za-z]	a	match
+[A-Za-z]	Z	match
+[A-Za-z]	0	no-match
+
+## case.sensitive.default_brace
+{Foo,Bar}	Foo	match
+{Foo,Bar}	foo	no-match
+{Foo,Bar}	BAR	no-match
+{Foo,Bar}	Bar	match
+
+# ----------------------------------------------------------------------------
+# case.insensitive — case_insensitive=true — letter compare folds, classes
+# expand to both cases
+# ----------------------------------------------------------------------------
+
+## case.insensitive.literal
+Foo	foo	match	case_insensitive=true
+Foo	FOO	match	case_insensitive=true
+Foo	fOo	match	case_insensitive=true
+Foo	bar	no-match	case_insensitive=true
+abc	ABC	match	case_insensitive=true
+abc	aBC	match	case_insensitive=true
+abc	xyz	no-match	case_insensitive=true
+
+## case.insensitive.class_letter_range_expansion
+[a-z]	A	match	case_insensitive=true
+[a-z]	Z	match	case_insensitive=true
+[a-z]	M	match	case_insensitive=true
+[a-z]	5	no-match	case_insensitive=true
+[A-Z]	a	match	case_insensitive=true
+[A-Z]	z	match	case_insensitive=true
+[d-f]	A	no-match	case_insensitive=true
+[d-f]	a	no-match	case_insensitive=true
+
+## case.insensitive.class_negated
+[!a-z]	A	no-match	case_insensitive=true
+[!a-z]	Z	no-match	case_insensitive=true
+[!a-z]	5	match	case_insensitive=true
+[^a-z]	A	no-match	case_insensitive=true
+[^a-z]	5	match	case_insensitive=true
+
+## case.insensitive.with_globstar_brace
+src/**/*.{TS,JS}	src/main.ts	match	case_insensitive=true
+src/**/*.{TS,JS}	src/sub/main.JS	match	case_insensitive=true
+src/**/*.{TS,JS}	src/main.rs	no-match	case_insensitive=true
+{README,LICENSE}	readme	match	case_insensitive=true
+{README,LICENSE}	License	match	case_insensitive=true
+{README,LICENSE}	OTHER	no-match	case_insensitive=true
+
+## case.insensitive.preserves_meta
+\*	a	no-match	case_insensitive=true
+\?	a	no-match	case_insensitive=true
+
+## case.insensitive.path_segments
+SRC/MAIN	src/main	match	case_insensitive=true
+SRC/MAIN	src/Main	match	case_insensitive=true
+src/main	SRC/MAIN	match	case_insensitive=true
+src/main	src/other	no-match	case_insensitive=true
+
+## mixed_flags.case_insensitive_with_dot_false
+*.{TS,RS}	main.TS	match	case_insensitive=true,dot=false
+*.{TS,RS}	.MAIN.TS	no-match	case_insensitive=true,dot=false
+*.{TS,RS}	.MAIN.TS	match	case_insensitive=true,dot=true
+**/*.RS	a/.B/c.rs	no-match	case_insensitive=true,dot=false
+**/*.RS	a/.B/c.rs	match	case_insensitive=true,dot=true
+README	readme	match	case_insensitive=true,dot=false
+README	.readme	no-match	case_insensitive=true,dot=false
+
+## mixed_flags.case_insensitive_with_globstar
+{SRC,LIB}/**/*.{TS,RS}	src/main.rs	match	case_insensitive=true
+{SRC,LIB}/**/*.{TS,RS}	LIB/sub/MAIN.TS	match	case_insensitive=true
+{SRC,LIB}/**/*.{TS,RS}	docs/main.rs	no-match	case_insensitive=true
