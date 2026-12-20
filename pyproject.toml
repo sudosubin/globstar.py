@@ -49,6 +49,9 @@ Repository = "https://github.com/sudosubin/globstar.py"
 Issues = "https://github.com/sudosubin/globstar.py/issues"
 Upstream = "https://github.com/shulaoda/globstar"
 
+[dependency-groups]
+test = [ "pytest>=9" ]
+
 [tool.maturin]
 module-name = "globstar._globstar"
 python-source = "python"
@@ -62,3 +65,9 @@ cache-keys = [
   { file = "Cargo.lock" },
   { file = "src/**/*.rs" },
 ]
+
+[tool.pytest]
+addopts = [ "--import-mode=importlib", "-ra" ]
+minversion = "9.0"
+strict = true
+testpaths = [ "tests" ]
