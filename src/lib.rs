@@ -1,5 +1,7 @@
 //! Python bindings for the `globstar` and `globstar-walk` crates.
 
+mod buffer;
+
 use globstar::error::{MAX_BRACE_NESTING, MAX_PATTERN_LEN};
 use globstar::{
     CompileOptions, DirMatch, Glob as RGlob, GlobError as RGlobError,
@@ -13,6 +15,7 @@ use pyo3::types::{PyBytes, PyList, PyString, PyTuple};
 use pyo3::{IntoPyObjectExt, PyTypeInfo};
 use std::borrow::Cow;
 use std::ffi::OsString;
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
 create_exception!(
@@ -309,6 +312,43 @@ impl Glob {
             Ok(())
         })?;
         Ok(n)
+    }
+
+    /// How many records of `data` match. `data` holds paths split by `sep`.
+    #[pyo3(
+        signature = (data, *, sep = b"\0".as_slice(), threads = None),
+        text_signature = "($self, /, data, *, sep=b'\\x00', threads=None)"
+    )]
+    fn count_bytes(
+        &self,
+        py: Python<'_>,
+        data: &Bound<'_, PyAny>,
+        sep: &[u8],
+        threads: Option<NonZeroUsize>,
+    ) -> PyResult<usize> {
+        let sep = buffer::separator(sep)?;
+        buffer::with_bytes(py, data, |buf| {
+            buffer::count(&self.inner, buf, sep, threads)
+        })
+    }
+
+    /// One byte per record of `data`: 1 when it matches, else 0.
+    #[pyo3(
+        signature = (data, *, sep = b"\0".as_slice(), threads = None),
+        text_signature = "($self, /, data, *, sep=b'\\x00', threads=None)"
+    )]
+    fn mask_bytes<'py>(
+        &self,
+        py: Python<'py>,
+        data: &Bound<'py, PyAny>,
+        sep: &[u8],
+        threads: Option<NonZeroUsize>,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let sep = buffer::separator(sep)?;
+        let mask = buffer::with_bytes(py, data, |buf| {
+            buffer::mask(&self.inner, buf, sep, threads)
+        })?;
+        Ok(PyBytes::new(py, &mask))
     }
 
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {

@@ -2,6 +2,8 @@ import os
 from collections.abc import Iterable
 from typing import Final, Literal, TypeVar, final
 
+from typing_extensions import Buffer
+
 from globstar import DirMatch
 
 _S = TypeVar("_S", bound=str)
@@ -90,6 +92,22 @@ class Glob:
         """Return the paths that match, in order, as the same objects."""
     def count(self, paths: Iterable[str]) -> int:
         """How many of the paths match."""
+    def count_bytes(
+        self,
+        data: Buffer,
+        *,
+        sep: bytes = b"\0",
+        threads: int | None = None,
+    ) -> int:
+        """How many `sep`-separated records of `data` match, without the GIL."""
+    def mask_bytes(
+        self,
+        data: Buffer,
+        *,
+        sep: bytes = b"\0",
+        threads: int | None = None,
+    ) -> bytes:
+        """One byte per record of `data`: 1 when it matches, else 0."""
 
 def glob(
     patterns: str | Iterable[str],

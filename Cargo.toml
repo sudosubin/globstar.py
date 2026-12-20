@@ -12,4 +12,6 @@ crate-type = ["cdylib"]
 [dependencies]
 globstar = "=0.2.0"
 globstar-walk = "=0.2.0"
+memchr = "2.8"
 pyo3 = "0.30"
+rayon = "1.12"
