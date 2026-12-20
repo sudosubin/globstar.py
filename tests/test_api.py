@@ -1,3 +1,4 @@
+import copy
 import pickle
 import subprocess
 import sys
@@ -48,6 +49,25 @@ def test_attributes_and_repr() -> None:
     assert (g.dot, g.case_insensitive) == (False, True)
     assert repr(g) == """Glob(('a', "b'c"), dot=False, case_insensitive=True)"""
     assert repr(Glob("*.rs")) == "Glob('*.rs')"
+
+
+@pytest.mark.parametrize("protocol", range(2, pickle.HIGHEST_PROTOCOL + 1))
+def test_pickle_and_copy(protocol: int) -> None:
+    for g in [
+        Glob("src/**"),
+        Glob(["*.md", "*.txt"], dot=False, case_insensitive=True),
+    ]:
+        for h in [
+            pickle.loads(pickle.dumps(g, protocol)),
+            copy.copy(g),
+            copy.deepcopy(g),
+        ]:
+            assert (h.patterns, h.dot, h.case_insensitive) == (
+                g.patterns,
+                g.dot,
+                g.case_insensitive,
+            )
+            assert h.is_match("README.md") == g.is_match("README.md")
 
 
 @pytest.mark.parametrize(

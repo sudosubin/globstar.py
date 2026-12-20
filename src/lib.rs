@@ -289,6 +289,28 @@ impl Glob {
         out.push(')');
         Ok(out)
     }
+
+    /// Pickles via `_rebuild`; PyPy fails `__getnewargs_ex__` on protocols 2-3.
+    fn __reduce__<'py>(
+        &self,
+        py: Python<'py>,
+    ) -> PyResult<(Bound<'py, PyAny>, Bound<'py, PyTuple>)> {
+        let rebuild = py.import("globstar._globstar")?.getattr("_rebuild")?;
+        let args = (self.patterns.bind(py), self.dot, self.case_insensitive)
+            .into_pyobject(py)?;
+        Ok((rebuild, args))
+    }
+}
+
+/// A `Glob` from its pickled state; see `Glob.__reduce__`.
+#[pyfunction]
+fn _rebuild(
+    py: Python<'_>,
+    patterns: &Bound<'_, PyAny>,
+    dot: bool,
+    case_insensitive: bool,
+) -> PyResult<Glob> {
+    Glob::new(py, patterns, dot, case_insensitive)
 }
 
 /// Escape the glob syntax in `text`, so the pattern matches only `text`.
@@ -315,6 +337,7 @@ fn _globstar(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("GlobError", py.get_type::<GlobError>())?;
     m.add_function(wrap_pyfunction!(escape, m)?)?;
     m.add_function(wrap_pyfunction!(split_prefix, m)?)?;
+    m.add_function(wrap_pyfunction!(_rebuild, m)?)?;
     m.add("MAX_PATTERN_LEN", MAX_PATTERN_LEN)?;
     m.add("MAX_BRACE_NESTING", MAX_BRACE_NESTING)?;
     Ok(())

@@ -8,6 +8,7 @@ __all__ = [
     "MAX_PATTERN_LEN",
     "Glob",
     "GlobError",
+    "_rebuild",
     "escape",
     "split_prefix",
 ]
@@ -77,3 +78,6 @@ def escape(text: str) -> str:
     """Escape the glob syntax in `text`, so the pattern matches only `text`."""
 
 def split_prefix(pattern: str) -> tuple[bool, str, str]: ...
+def _rebuild(
+    patterns: str | tuple[str, ...], dot: bool, case_insensitive: bool
+) -> Glob: ...
