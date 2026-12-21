@@ -80,6 +80,19 @@ n = g.count_bytes(out)                  # ~1.5 ns per path on 12 cores
 
 Times are from [`scripts/bench.py`](scripts/bench.py) on an Apple M4 Pro.
 
+## Development
+
+You need Rust and [uv](https://docs.astral.sh/uv/).
+
+```sh
+uv run pytest                                  # build and test
+uv run --only-group dev tox p                  # every interpreter, and stubtest
+uv run --only-group dev cibuildwheel --only cp314-manylinux_x86_64
+```
+
+`tests/fixtures` comes from upstream. Update it together with the crate
+versions in `Cargo.toml`.
+
 ## License
 
 MIT. The fixtures under `tests/fixtures` are © shulaoda, also MIT.
