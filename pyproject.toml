@@ -51,6 +51,12 @@ Issues = "https://github.com/sudosubin/globstar.py/issues"
 Upstream = "https://github.com/shulaoda/globstar"
 
 [dependency-groups]
+dev = [
+  { include-group = "test" },
+  "tox>=4.30",
+  "tox-gh>=1.5",
+  "tox-uv>=1.28",
+]
 test = [ "pytest>=9" ]
 
 [tool.maturin]
@@ -72,3 +78,79 @@ addopts = [ "--import-mode=importlib", "-ra" ]
 minversion = "9.0"
 strict = true
 testpaths = [ "tests" ]
+
+# `tox p` runs every case in parallel; on GitHub Actions tox-gh picks the job's.
+[tool.tox]
+requires = [ "tox>=4.30", "tox-gh>=1.5", "tox-uv>=1.28" ]
+env_list = [
+  "3.15",
+  "abi3-3.15",
+  "3.14",
+  "abi3-3.14",
+  "3.13",
+  "abi3-3.13",
+  "3.12",
+  "abi3-3.12",
+  "3.11",
+  "abi3-3.11",
+  "pypy3.12",
+  "pypy3.11",
+  "3.14t",
+  "3.15t",
+  "graalpy3.12",
+  "graalpy3.13",
+  "rust",
+]
+
+# The abi3 wheel is built on 3.11 and tested on every later version.
+[tool.tox.env.".pkg-abi3"]
+base_python = [ "3.11" ]
+set_env = { MATURIN_PEP517_ARGS = "--features abi3" }
+
+[tool.tox.env."abi3-3.11"]
+wheel_build_env = ".pkg-abi3"
+
+[tool.tox.env."abi3-3.12"]
+wheel_build_env = ".pkg-abi3"
+
+[tool.tox.env."abi3-3.13"]
+wheel_build_env = ".pkg-abi3"
+
+[tool.tox.env."abi3-3.14"]
+wheel_build_env = ".pkg-abi3"
+
+[tool.tox.env."abi3-3.15"]
+wheel_build_env = ".pkg-abi3"
+
+[tool.tox.env."graalpy3.12"]
+base_python = [ "graalpy3.12" ]
+
+[tool.tox.env."graalpy3.13"]
+base_python = [ "graalpy3.13" ]
+
+[tool.tox.env.rust]
+description = "run the Rust unit tests"
+base_python = [ "3.14" ]
+skip_install = true
+set_env = { PYO3_PYTHON = "{env_python}" }
+commands = [ [ "cargo", "test" ] ]
+allowlist_externals = [ "cargo" ]
+
+[tool.tox.env_run_base]
+description = "run the tests against a wheel built for {base_python}"
+package = "wheel"
+dependency_groups = [ "test" ]
+commands = [ [ "pytest", { replace = "posargs", extend = true } ] ]
+
+[tool.tox.gh.python]
+"3.11" = [ "3.11", "abi3-3.11" ]
+"3.12" = [ "3.12", "abi3-3.12" ]
+"3.13" = [ "3.13", "abi3-3.13" ]
+"3.14" = [ "3.14", "abi3-3.14", "rust" ]
+"3.14t" = [ "3.14t" ]
+"3.15" = [ "3.15", "abi3-3.15" ]
+"3.15t" = [ "3.15t" ]
+"pypy-3.11" = [ "pypy3.11" ]
+"pypy-3.12" = [ "pypy3.12" ]
+"graalpy-3.12" = [ "graalpy3.12" ]
+"graalpy-3.13" = [ "graalpy3.13" ]
