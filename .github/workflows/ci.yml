@@ -54,3 +54,92 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: astral-sh/setup-uv@v10
       - run: uv run --locked --only-group dev tox run
+
+  # One job per cibuildwheel identifier, plus an abi3 job per platform tag.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    env:
+      # Native runners by platform tag; the other tags run under QEMU.
+      RUNNERS: >-
+        {"manylinux_x86_64": "ubuntu-latest",
+        "manylinux_i686": "ubuntu-latest",
+        "manylinux_aarch64": "ubuntu-24.04-arm",
+        "musllinux_x86_64": "ubuntu-latest",
+        "musllinux_i686": "ubuntu-latest",
+        "musllinux_aarch64": "ubuntu-24.04-arm",
+        "macosx_x86_64": "macos-15-intel",
+        "macosx_arm64": "macos-latest",
+        "win_amd64": "windows-latest",
+        "win32": "windows-latest",
+        "win_arm64": "windows-11-arm"}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - id: plan
+        run: |
+          for p in linux macos windows; do
+            uv run --locked --only-group dev cibuildwheel \
+              --print-build-identifiers --platform "$p" --archs all \
+              | sed "s/\$/ $p/"
+          done | jq -nRr --argjson runners "$RUNNERS" '
+            [inputs | split(" ") | {name: .[0], platform: .[1]}
+              | select(.name | endswith("_universal2") | not)
+              | .tag = (.name | sub("^[^-]+-"; ""))]
+            | . + [.[] | select(.name | startswith("cp311-"))
+                     | .name = "abi3-\(.tag)"]
+            | map({name, platform,
+                archs: ({win_amd64: "AMD64", win32: "x86",
+                         win_arm64: "ARM64"}[.tag]
+                        // (.tag | sub("^[a-z]+_"; ""))),
+                build: (if .name | startswith("abi3-")
+                        then "cp3??-\(.tag)" else .name end),
+                abi3: (.name | startswith("abi3-")),
+                runner: ($runners[.tag] // "ubuntu-latest"),
+                qemu: ($runners[.tag] == null)})
+            | "matrix=\({include: .} | tojson)"' >> "$GITHUB_OUTPUT"
+
+  wheel:
+    name: wheel ${{ matrix.name }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: matrix.qemu
+        uses: docker/setup-qemu-action@v4
+      - if: matrix.platform != 'linux'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.archs == 'x86' && 'i686-pc-windows-msvc' || '' }}
+      - uses: astral-sh/setup-uv@v10
+      - run: >-
+          uv run --locked --only-group dev
+          cibuildwheel --output-dir wheelhouse
+        env:
+          CIBW_PLATFORM: ${{ matrix.platform }}
+          CIBW_ARCHS: ${{ matrix.archs }}
+          CIBW_BUILD: ${{ matrix.build }}
+          # The abi3 wheel is built on 3.11 and tested on 3.12-3.15.
+          MATURIN_PEP517_ARGS: ${{ matrix.abi3 && '--features abi3' || '' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.name }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  sdist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - run: uv build --sdist --out-dir dist
+      # The sdist must hold everything a wheel is built from.
+      - run: uv build --wheel --out-dir /tmp/from-sdist dist/*.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdist
+          path: dist/*.tar.gz
