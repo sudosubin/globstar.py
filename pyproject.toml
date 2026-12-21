@@ -53,11 +53,13 @@ Upstream = "https://github.com/shulaoda/globstar"
 [dependency-groups]
 dev = [
   { include-group = "test" },
+  { include-group = "type" },
   "tox>=4.30",
   "tox-gh>=1.5",
   "tox-uv>=1.28",
 ]
 test = [ "pytest>=9" ]
+type = [ "mypy>=1.19" ]
 
 [tool.maturin]
 module-name = "globstar._globstar"
@@ -100,6 +102,7 @@ env_list = [
   "graalpy3.12",
   "graalpy3.13",
   "rust",
+  "type",
 ]
 
 # The abi3 wheel is built on 3.11 and tested on every later version.
@@ -136,6 +139,12 @@ set_env = { PYO3_PYTHON = "{env_python}" }
 commands = [ [ "cargo", "test" ] ]
 allowlist_externals = [ "cargo" ]
 
+[tool.tox.env.type]
+description = "compare the stubs with the built extension"
+base_python = [ "3.14" ]
+dependency_groups = [ "type" ]
+commands = [ [ "python", "-m", "mypy.stubtest", "globstar" ] ]
+
 [tool.tox.env_run_base]
 description = "run the tests against a wheel built for {base_python}"
 package = "wheel"
@@ -146,7 +155,7 @@ commands = [ [ "pytest", { replace = "posargs", extend = true } ] ]
 "3.11" = [ "3.11", "abi3-3.11" ]
 "3.12" = [ "3.12", "abi3-3.12" ]
 "3.13" = [ "3.13", "abi3-3.13" ]
-"3.14" = [ "3.14", "abi3-3.14", "rust" ]
+"3.14" = [ "3.14", "abi3-3.14", "type", "rust" ]
 "3.14t" = [ "3.14t" ]
 "3.15" = [ "3.15", "abi3-3.15" ]
 "3.15t" = [ "3.15t" ]
