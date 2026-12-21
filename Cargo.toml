@@ -9,6 +9,9 @@ publish = false
 name = "_globstar"
 crate-type = ["cdylib"]
 
+[features]
+abi3 = ["pyo3/abi3-py311"]
+
 [dependencies]
 globstar = "=0.2.0"
 globstar-walk = "=0.2.0"
