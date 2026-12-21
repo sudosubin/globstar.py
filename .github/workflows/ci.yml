@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Every interpreter on every runner; tox-gh picks the tox environments.
+  tox:
+    name: tox ${{ matrix.python }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - macos-latest
+          - macos-15-intel
+          - windows-latest
+          - windows-11-arm
+        python:
+          - "3.11"
+          - "3.12"
+          - "3.13"
+          - "3.14"
+          - "3.14t"
+          - "3.15"
+          - "3.15t"
+          - pypy-3.11
+          - pypy-3.12
+          - graalpy-3.12
+          - graalpy-3.13
+        exclude:
+          # No PyPy or GraalPy on Windows Arm, no GraalPy 3.13 on Intel macOS.
+          - { os: windows-11-arm, python: pypy-3.11 }
+          - { os: windows-11-arm, python: pypy-3.12 }
+          - { os: windows-11-arm, python: graalpy-3.12 }
+          - { os: windows-11-arm, python: graalpy-3.13 }
+          - { os: macos-15-intel, python: graalpy-3.13 }
+    runs-on: ${{ matrix.os }}
+    env:
+      TOX_GH_MAJOR_MINOR: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v10
+      - run: uv run --locked --only-group dev tox run
