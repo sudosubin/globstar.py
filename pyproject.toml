@@ -108,6 +108,40 @@ select = "*-win32"
 environment = { CARGO_BUILD_TARGET = "i686-pc-windows-msvc" }
 before-all = "rustup target add i686-pc-windows-msvc"
 
+[tool.ruff]
+target-version = "py311"
+line-length = 80
+# The README's examples align their comments by hand.
+extend-exclude = [ "*.md" ]
+lint.select = [ "ALL" ]
+lint.ignore = [
+  "COM812", # conflicts with the formatter
+  "CPY001", # LICENSE covers every file
+  "D203",   # conflicts with D211
+  "D213",   # conflicts with D212
+  "PYI021", # the stub's docstrings document the extension in editors
+]
+# B023: each timed lambda runs within its loop iteration.
+lint.per-file-ignores."scripts/*" = [ "B023", "INP001", "S311", "T201" ]
+# pytest's plain asserts, literal expectations and self-describing test names.
+lint.per-file-ignores."tests/*" = [
+  "D100",
+  "D103",
+  "FBT001",
+  "FBT003",
+  "INP001",
+  "PLR2004",
+  "S101",
+  "S301",
+  "S603",
+  "SLF001",
+]
+lint.isort.known-first-party = [ "globstar" ]
+
+[tool.ty]
+src.include = [ "python", "scripts", "tests" ]
+rules.all = "error"
+
 [tool.pytest]
 addopts = [ "--import-mode=importlib", "-ra" ]
 minversion = "9.0"
