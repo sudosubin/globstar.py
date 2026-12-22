@@ -1,0 +1,73 @@
+# Copies of upstream fixtures stay byte for byte.
+exclude = "^tests/fixtures/"
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-yaml" },
+  { id = "check-toml" },
+  { id = "end-of-file-fixer" },
+  { id = "mixed-line-ending" },
+  { id = "trailing-whitespace" },
+]
+
+[[repos]]
+repo = "https://github.com/tox-dev/pyproject-fmt"
+rev = "v2.31.6"
+
+[[repos.hooks]]
+id = "pyproject-fmt"
+args = [
+  "--column-width=80",
+  "--collapse-tables=project.authors,tool.ruff.lint,tool.ty",
+  "--max-supported-python=3.15",
+  "--separate-root-table=\n",
+  "--skip-wrap-for-keys=*.before-all",
+  "--sub-table-spacing=\n",
+  "--table-format=long",
+]
+
+[[repos]]
+repo = "https://github.com/astral-sh/ruff-pre-commit"
+rev = "v0.17.8"
+hooks = [{ id = "ruff-check", args = ["--fix"] }, { id = "ruff-format" }]
+
+[[repos]]
+repo = "https://github.com/astral-sh/ty-pre-commit"
+rev = "v1.5.0"
+hooks = [{ id = "ty" }]
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "cargo-fmt"
+name = "cargo fmt"
+language = "system"
+entry = "cargo fmt"
+types = ["rust"]
+pass_filenames = false
+
+[[repos.hooks]]
+id = "cargo-clippy"
+name = "cargo clippy"
+language = "system"
+entry = "cargo clippy --all-targets -- -D warnings"
+files = '(\.rs|^Cargo\.(toml|lock))$'
+pass_filenames = false
+
+[[repos.hooks]]
+id = "cargo-clippy-abi3"
+name = "cargo clippy (abi3)"
+language = "system"
+entry = "cargo clippy --all-targets --features abi3 -- -D warnings"
+files = '(\.rs|^Cargo\.(toml|lock))$'
+pass_filenames = false
+
+[[repos.hooks]]
+id = "cargo-doc"
+name = "cargo doc"
+language = "system"
+entry = "cargo rustdoc --lib -- -D warnings"
+files = '(\.rs|^Cargo\.(toml|lock))$'
+pass_filenames = false

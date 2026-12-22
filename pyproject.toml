@@ -53,6 +53,7 @@ Upstream = "https://github.com/shulaoda/globstar"
 [dependency-groups]
 dev = [
   { include-group = "test" },
+  { include-group = "lint" },
   { include-group = "type" },
   "cibuildwheel>=4.4",
   "tox>=4.30",
@@ -61,6 +62,7 @@ dev = [
 ]
 test = [ "pytest>=9" ]
 type = [ "mypy>=1.19" ]
+lint = [ "prek>=0.6" ]
 
 [tool.maturin]
 module-name = "globstar._globstar"
