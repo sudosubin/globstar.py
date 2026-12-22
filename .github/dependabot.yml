@@ -1,0 +1,36 @@
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    versioning-strategy: increase-if-necessary
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    allow:
+      - dependency-type: all
+    groups:
+      python-tools:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      globstar:
+        patterns: ["globstar", "globstar-walk"]
+      rust:
+        patterns: ["*"]
