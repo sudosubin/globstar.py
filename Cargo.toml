@@ -19,6 +19,9 @@ memchr = "2.8"
 pyo3 = "0.30"
 rayon = "1.12"
 
+[lints.rust]
+unsafe_code = "forbid"
+
 [profile.release]
 codegen-units = 1
 lto = "fat"
