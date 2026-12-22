@@ -1,0 +1,61 @@
+name: Maintenance
+
+on:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  hooks:
+    name: Update hooks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+
+      # Leave an open PR alone; it only needs CI to run again.
+      - id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          echo "number=$(gh pr list --state open
+          --head maintenance/prek --json number
+          --jq '.[0].number // empty')" >> "$GITHUB_OUTPUT"
+
+      - if: steps.existing.outputs.number == ''
+        run: uv run --locked --only-group lint prek update
+
+      - id: pr
+        if: steps.existing.outputs.number == ''
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: maintenance/prek
+          commit-message: "chore: update prek hooks"
+          title: "chore: update prek hooks"
+          body: Update the pinned prek hook revisions.
+
+      # Pull requests opened with GITHUB_TOKEN start no workflows by themselves.
+      - if: >-
+          steps.pr.outputs.pull-request-number
+          || steps.existing.outputs.number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: >-
+            ${{ steps.pr.outputs.pull-request-number
+            || steps.existing.outputs.number }}
+        run: |
+          sha=$(gh pr view "$PR" --json headRefOid --jq .headRefOid)
+          runs=$(gh api -X GET -f head_sha="$sha" --jq .total_count \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs")
+          if [ "$runs" = 0 ]; then
+            gh workflow run ci.yml --ref maintenance/prek
+          fi
