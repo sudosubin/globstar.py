@@ -19,6 +19,9 @@ memchr = "2.8"
 pyo3 = "0.30"
 rayon = "1.12"
 
+[build-dependencies]
+pyo3-build-config = "0.30"
+
 [lints.rust]
 unsafe_code = "forbid"
 

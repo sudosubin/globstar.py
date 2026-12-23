@@ -47,6 +47,7 @@ dependencies = [
  "globstar-walk",
  "memchr",
  "pyo3",
+ "pyo3-build-config",
  "rayon",
 ]
 

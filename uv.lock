@@ -208,7 +208,6 @@ dev = [
     { name = "prek" },
     { name = "pytest" },
     { name = "tox" },
-    { name = "tox-gh" },
     { name = "tox-uv" },
 ]
 lint = [
@@ -230,7 +229,6 @@ dev = [
     { name = "prek", specifier = ">=0.6" },
     { name = "pytest", specifier = ">=9" },
     { name = "tox", specifier = ">=4.30" },
-    { name = "tox-gh", specifier = ">=1.5" },
     { name = "tox-uv", specifier = ">=1.28" },
 ]
 lint = [{ name = "prek", specifier = ">=0.6" }]
@@ -584,19 +582,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/46/4f/fbad4a8d9f0f98e2244d60ee9ba4e3588b4100d272bbbc0b1182267fdbc5/tox-4.71.1.tar.gz", hash = "sha256:edb1f1c35f37ad6a8e67d3ce0cf9c06d176da33bf1b6e1f1751e502b8e2a6d20", size = 604567, upload-time = "2026-12-19T15:05:53.743Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/08/67/30808e5a2b39f253aa1683ea96361aeee0dfa149c5ec5b7365f4846f0310/tox-4.71.1-py3-none-any.whl", hash = "sha256:ccbd0364b379f04d1c81fc28946fc6ef4f4753469822cdcd062d36a0f4c0a96f", size = 430948, upload-time = "2026-12-19T15:05:51.969Z" },
-]
-
-[[package]]
-name = "tox-gh"
-version = "1.9.9"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "tox" },
-    { name = "typing-extensions", marker = "python_full_version < '3.12'" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/62/34/c547955bf0a7b43ac985070f51bb6665059c87f6b595ed812d265fe9987d/tox_gh-1.9.9.tar.gz", hash = "sha256:8e54c461179045a44334bdcd3b5ecd689b35fea97667502f6a03e5d5390e5716", size = 14833, upload-time = "2026-12-15T00:21:20.925Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/03/69/0797c071a1eeb7fda99a6b8146a56a722f81ffe299e6579e01bccdc63887/tox_gh-1.9.9-py3-none-any.whl", hash = "sha256:ae3d90e8af792d674b0678fab366b1e90a7cc665c930ea83f4fe1d12cda7d553", size = 69915, upload-time = "2026-12-15T00:21:19.821Z" },
 ]
 
 [[package]]

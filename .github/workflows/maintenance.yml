@@ -20,7 +20,7 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
 
       # Leave an open PR alone; it only needs CI to run again.
       - id: existing

@@ -1,4 +1,5 @@
 import threading
+import time
 from typing import TYPE_CHECKING
 
 import pytest
@@ -72,6 +73,8 @@ def test_mutating_a_bytearray_meanwhile_is_safe() -> None:
         while not stop.is_set():
             data[0:1] = b"x"
             data[0:1] = b"p"
+            # GraalPy never hands the GIL back to a thread that detached.
+            time.sleep(0)
 
     t = threading.Thread(target=scribble)
     t.start()

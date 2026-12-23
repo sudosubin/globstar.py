@@ -57,7 +57,6 @@ dev = [
   { include-group = "type" },
   "cibuildwheel>=4.4",
   "tox>=4.30",
-  "tox-gh>=1.5",
   "tox-uv>=1.28",
 ]
 test = [ "pytest>=9" ]
@@ -81,15 +80,16 @@ cache-keys = [
 # CI also builds an abi3 wheel per platform with `--features abi3`.
 [tool.cibuildwheel]
 enable = [ "graalpy", "pypy" ]
-build-frontend = "build[uv]"
 test-command = "python -m pytest -q"
 test-groups = [ "test" ]
 test-sources = [ "tests", "pyproject.toml" ]
 
 [tool.cibuildwheel.linux]
+# maturin has no musllinux s390x wheel; ruff and uv ship neither.
+skip = [ "*-musllinux_{ppc64le,s390x}" ]
 archs = [ "all" ]
 environment-pass = [ "MATURIN_PEP517_ARGS" ]
-# rustup has no musl i686, armv7l or s390x host; Alpine 3.25 has Rust 1.88+.
+# rustup has no musl i686 or armv7l host; Alpine 3.25 has Rust 1.88+.
 before-all = """\
   curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
   || apk add -X https://dl-cdn.alpinelinux.org/alpine/v3.25/main cargo"""
@@ -102,13 +102,22 @@ CARGO_TARGET_DIR = "/tmp/cargo-target"
 [tool.cibuildwheel.macos]
 archs = [ "x86_64", "arm64" ]
 
+[tool.cibuildwheel.macos.environment]
+MACOSX_DEPLOYMENT_TARGET = "10.12"
+
 [tool.cibuildwheel.windows]
 archs = [ "AMD64", "x86", "ARM64" ]
+# Runs once for every arch of a job, so win32 cannot have its own.
+before-all = "rustup target add i686-pc-windows-msvc"
+
+# Docker's default seccomp profile blocks network calls of 32-bit processes.
+[[tool.cibuildwheel.overrides]]
+select = "*linux_i686"
+container-engine = "docker; create_args: --security-opt seccomp=unconfined"
 
 [[tool.cibuildwheel.overrides]]
 select = "*-win32"
 environment = { CARGO_BUILD_TARGET = "i686-pc-windows-msvc" }
-before-all = "rustup target add i686-pc-windows-msvc"
 
 [tool.ruff]
 target-version = "py311"
@@ -150,9 +159,9 @@ minversion = "9.0"
 strict = true
 testpaths = [ "tests" ]
 
-# `tox p` runs every case in parallel; on GitHub Actions tox-gh picks the job's.
+# `tox p` runs every case in parallel.
 [tool.tox]
-requires = [ "tox>=4.30", "tox-gh>=1.5", "tox-uv>=1.28" ]
+requires = [ "tox>=4.30", "tox-uv>=1.28" ]
 env_list = [
   "3.15",
   "abi3-3.15",
@@ -219,16 +228,3 @@ description = "run the tests against a wheel built for {base_python}"
 package = "wheel"
 dependency_groups = [ "test" ]
 commands = [ [ "pytest", { replace = "posargs", extend = true } ] ]
-
-[tool.tox.gh.python]
-"3.11" = [ "3.11", "abi3-3.11" ]
-"3.12" = [ "3.12", "abi3-3.12" ]
-"3.13" = [ "3.13", "abi3-3.13" ]
-"3.14" = [ "3.14", "abi3-3.14", "type", "rust" ]
-"3.14t" = [ "3.14t" ]
-"3.15" = [ "3.15", "abi3-3.15" ]
-"3.15t" = [ "3.15t" ]
-"pypy-3.11" = [ "pypy3.11" ]
-"pypy-3.12" = [ "pypy3.12" ]
-"graalpy-3.12" = [ "graalpy3.12" ]
-"graalpy-3.13" = [ "graalpy3.13" ]

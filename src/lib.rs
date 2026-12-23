@@ -472,8 +472,16 @@ fn glob(
         .into_iter()
         .map(str::to_owned)
         .collect();
+    // GraalPy on Windows keeps a working directory of its own.
+    #[cfg(all(GraalPy, windows))]
+    let cwd = match cwd {
+        Some(cwd) => cwd,
+        None => py.import("os")?.call_method0("getcwd")?.extract()?,
+    };
+    #[cfg(not(all(GraalPy, windows)))]
+    let cwd = cwd.unwrap_or_else(|| PathBuf::from("."));
     let opts = WalkOptions {
-        cwd: cwd.unwrap_or_else(|| PathBuf::from(".")),
+        cwd,
         dot,
         case_insensitive,
         follow_symlinks,
