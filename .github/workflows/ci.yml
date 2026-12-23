@@ -95,23 +95,17 @@ jobs:
         run: |
           for p in linux macos windows; do
             uv run --locked --only-group dev cibuildwheel \
-              --print-build-identifiers --platform "$p" --archs all \
-              | sed "s/\$/ $p/"
+              --print-build-identifiers --platform "$p" | sed "s/\$/ $p/"
           done | jq -nRr --argjson runners "$RUNNERS" '
-            [inputs | split(" ") | {name: .[0], platform: .[1]}
-              | select(.name | endswith("_universal2") | not)
-              | .tag = (.name | sub("^[^-]+-"; ""))]
-            | . + [.[] | select(.name | startswith("cp311-"))
-                     | .name = "abi3-\(.tag)"]
-            | map({name, platform,
-                archs: ({win_amd64: "AMD64", win32: "x86",
-                         win_arm64: "ARM64"}[.tag]
-                        // (.tag | sub("^[a-z]+_"; ""))),
-                build: (if .name | startswith("abi3-")
-                        then "cp3??-\(.tag)" else .name end),
-                abi3: (.name | startswith("abi3-")),
-                runner: ($runners[.tag] // "ubuntu-latest"),
-                qemu: ($runners[.tag] == null)})
+            [inputs | split(" ")
+              | {build: .[0], platform: .[1], tag: (.[0] | sub("^[^-]+-"; ""))}]
+            # Each platform tag also gets an abi3 job, built on cp311.
+            | . + [.[] | select(.build | startswith("cp311-"))
+                     | .build = "cp3??-\(.tag)" | .abi3 = true]
+            | map({name: (if .abi3 then "abi3-\(.tag)" else .build end),
+                   platform, build, abi3: (.abi3 // false),
+                   runner: ($runners[.tag] // "ubuntu-latest"),
+                   qemu: ($runners[.tag] == null)})
             | "matrix=\({include: .} | tojson)"' >> "$GITHUB_OUTPUT"
 
   wheel:
@@ -128,14 +122,15 @@ jobs:
       - if: matrix.platform != 'linux'
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.archs == 'x86' && 'i686-pc-windows-msvc' || '' }}
+          targets: >-
+            ${{ endsWith(matrix.build, 'win32')
+            && 'i686-pc-windows-msvc' || '' }}
       - uses: astral-sh/setup-uv@v10
       - run: >-
           uv run --locked --only-group dev
           cibuildwheel --output-dir wheelhouse
         env:
           CIBW_PLATFORM: ${{ matrix.platform }}
-          CIBW_ARCHS: ${{ matrix.archs }}
           CIBW_BUILD: ${{ matrix.build }}
           # The abi3 wheel is built on 3.11 and tested on 3.12-3.15.
           MATURIN_PEP517_ARGS: ${{ matrix.abi3 && '--features abi3' || '' }}
