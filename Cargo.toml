@@ -28,5 +28,4 @@ unsafe_code = "forbid"
 [profile.release]
 codegen-units = 1
 lto = "fat"
-panic = "abort"
 strip = true
