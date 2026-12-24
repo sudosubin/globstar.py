@@ -119,7 +119,11 @@ def glob(
     absolute: bool = False,
     ignore: str | Iterable[str] | None = None,
 ) -> list[str]:
-    """Return the files under `cwd` that match `patterns`."""
+    """Return the files under `cwd` that match `patterns`.
+
+    With `follow_symlinks=False`, a link that matches is returned as itself,
+    and entered only when a pattern goes on below it, like `dist/**`.
+    """
 
 def escape(text: str) -> str:
     """Escape the glob syntax in `text`, so the pattern matches only `text`."""

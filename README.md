@@ -90,6 +90,10 @@ Returns the files under `cwd` that match `patterns`. Patterns that start with
 `!`, and `ignore`, leave files out. The other options are `case_insensitive`,
 `follow_symlinks`, `absolute` and `ignore`. Errors raise `WalkError`.
 
+With `follow_symlinks=False`, a link that matches is returned as itself. It is
+entered only when a pattern goes on below it: `dist` returns a link named
+`dist`, and `dist/**` enters it.
+
 ### Helpers
 
 - `escape(text)` returns a pattern that matches only `text`.

@@ -1,6 +1,6 @@
 [package]
 name = "globstar-py"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -13,8 +13,8 @@ crate-type = ["cdylib"]
 abi3 = ["pyo3/abi3-py311"]
 
 [dependencies]
-globstar = "=0.2.0"
-globstar-walk = "=0.2.0"
+globstar = "=0.3.0"
+globstar-walk = "=0.3.0"
 memchr = "2.8"
 pyo3 = "0.30"
 rayon = "1.12"

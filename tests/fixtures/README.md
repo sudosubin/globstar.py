@@ -1,7 +1,7 @@
 # Fixtures
 
 Copied unchanged from [shulaoda/globstar](https://github.com/shulaoda/globstar)
-at tag `v0.2.0` (`fc43bbf074e1ea9ce1c0670e9d3ff997bca46e30`), under the MIT
+at tag `v0.3.0` (`ace8e5aa05eb326f3c9d2974529226685f0a067a`), under the MIT
 license in [`LICENSE`](./LICENSE).
 
 - `corpus/`: the language-neutral conformance corpus. Its format is described

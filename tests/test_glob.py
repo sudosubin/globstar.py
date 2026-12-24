@@ -63,6 +63,50 @@ def test_glob_options(tree: Path) -> None:
     ]
 
 
+@pytest.fixture
+def links(tmp_path: Path) -> Path:
+    (tmp_path / "real" / "sub").mkdir(parents=True)
+    (tmp_path / "real" / "a.txt").touch()
+    (tmp_path / "real" / "sub" / "b.txt").touch()
+    try:
+        (tmp_path / "link").symlink_to("real", target_is_directory=True)
+        (tmp_path / "broken").symlink_to("nowhere")
+    except OSError:
+        pytest.skip("needs the right to make symlinks")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("patterns", "followed", "unfollowed"),
+    [
+        ("link", [], ["link"]),
+        ("broken", [], ["broken"]),
+        ("link/*", ["link/a.txt"], ["link/a.txt"]),
+        (
+            ["*", "link/*.txt"],
+            ["link/a.txt"],
+            ["broken", "link", "link/a.txt"],
+        ),
+        ("{*,link/*.txt}", ["link/a.txt"], ["broken", "link", "link/a.txt"]),
+        (
+            ["**/*.txt", "link"],
+            ["link/a.txt", "link/sub/b.txt", "real/a.txt", "real/sub/b.txt"],
+            ["link", "real/a.txt", "real/sub/b.txt"],
+        ),
+    ],
+)
+def test_glob_symlinks(
+    links: Path,
+    patterns: str | list[str],
+    followed: list[str],
+    unfollowed: list[str],
+) -> None:
+    assert sorted(glob(patterns, cwd=links)) == followed
+    assert (
+        sorted(glob(patterns, cwd=links, follow_symlinks=False)) == unfollowed
+    )
+
+
 def test_glob_absolute(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert glob("docs/*.md", cwd=tree, absolute=True) == [
         str(tree / "docs" / "guide.md")
